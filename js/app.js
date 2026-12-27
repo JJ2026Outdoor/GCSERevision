@@ -11,7 +11,8 @@ import {
   UNCONFIRMED_TIME_ALLOWED_PAPER_KEYS
 } from "./subjects.js";
 import { initStorage, getMode, getCurrentProfile, setCurrentProfile, saveResult, getResults, getLessonRecords, getAllProfiles, getProfileSettings, setProfileSettings } from "./storage.js";
-import { pickLessonForToday, pickChecks, subjectsWithLessons } from "./lessons.js";
+import { pickLessonForToday, pickChecks, subjectsWithLessons, lessonsForTopic } from "./lessons.js";
+import { pendingExams, lessonsDue } from "./schedule.js";
 import { isCorrect, correctAnswerDisplay, userAnswerDisplay, optionLabel, classifyAngleDeg } from "./marking.js";
 import { Stopwatch, formatTime } from "./timer.js";
 import { renderDashboardScreen, SUBJECT_COLOR } from "./dashboard.js";
@@ -20,29 +21,6 @@ import { LESSONS } from "../data/lessons.js";
 import { ASSESSOR_PIN } from "../firebase-config.js";
 
 const WEAK_STREAK_THRESHOLD = 3;
-
-// ---------- exam mode: Saturday rotation ----------
-//
-// A 4-week rotation starting the first Saturday of October each year: week 1
-// = Maths, week 2 = Science, week 3 = English, week 4 = a rest week (no exam
-// offered at all). Only ever offered on a Saturday, and only from the
-// rotation's start date onward — every other day, and every Saturday before
-// it starts, offers nothing. One shared calendar (not per-profile).
-const EXAM_ROTATION_START = new Date(2026, 9, 3); // 3 Oct 2026 — first Saturday of October 2026
-// SWITCHED OFF (Sept 2026): every week is a rest week, so no Saturday exam banner
-// appears for anyone. English Unit 1 practice is being sat on paper (mock papers),
-// and the assessor view's "Exam papers" list still starts any real paper on demand.
-// To bring the rotation back, restore: ["maths", "science", "english", null]
-const EXAM_ROTATION_SUBJECTS = [null]; // null = rest week
-
-function examRotationSubjectFor(date) {
-  if (date.getDay() !== 6) return null; // Saturdays only (0 = Sunday ... 6 = Saturday)
-  const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  if (dayStart < EXAM_ROTATION_START) return null;
-  const daysSince = Math.round((dayStart - EXAM_ROTATION_START) / 86400000);
-  const weekIndex = Math.floor(daysSince / 7) % EXAM_ROTATION_SUBJECTS.length;
-  return EXAM_ROTATION_SUBJECTS[weekIndex];
-}
 
 const main = document.getElementById("main");
 const profilePill = document.getElementById("profile-pill");
@@ -1290,8 +1268,13 @@ async function renderHome() {
   destroyActiveCharts();
   main.innerHTML = `<div class="empty-state">Loading your progress…</div>`;
   const results = await getResults({ profile: state.profile });
+  const owedExams = pendingExams(results);
+  if (owedExams.length) {
+    renderExamLock(owedExams);
+    return;
+  }
   const streak = computeStreak(results);
-  // Heads-up that a lesson is due before her first session today (the gate itself lives in
+  // Heads-up that lessons are due before she can revise (the gate itself lives in
   // startSession()). Never lets a lookup problem break the home screen.
   let lessonBannerHtml = "";
   try {
@@ -1299,8 +1282,8 @@ async function renderHome() {
     if (pendingLesson) {
       lessonBannerHtml = `
       <div class="card lesson-banner">
-        <strong>📘 A short lesson comes first today</strong>
-        <div style="color:var(--muted); font-size:0.85rem; margin-top:2px;">${escapeHtml(pendingLesson.lesson.title)} (${escapeHtml(SUBJECTS[pendingLesson.weak.subject].name)}). Read it and answer 2 quick check questions, then start your revision as normal.</div>
+        <strong>📘 ${pendingLesson.due === 1 ? "A short lesson comes" : `${pendingLesson.due} short lessons come`} first</strong>
+        <div style="color:var(--muted); font-size:0.85rem; margin-top:2px;">${escapeHtml(pendingLesson.lesson.title)} (${escapeHtml(SUBJECTS[pendingLesson.weak.subject].name)}). ${pendingLesson.due === 1 ? "Read it" : "First up. Read each one"} and get at least 1 of the 2 check questions right.${pendingLesson.owed > pendingLesson.due ? ` ${pendingLesson.owed - pendingLesson.due} more carried over to another day.` : ""}</div>
       </div>`;
     }
   } catch (err) {
@@ -1334,17 +1317,6 @@ async function renderHome() {
     })
     .join("");
 
-  const examSubjectKey = examRotationSubjectFor(new Date());
-  const examBannerHtml = examSubjectKey
-    ? `
-      <div class="card" id="exam-banner" style="border:2px solid ${SUBJECT_COLOR[examSubjectKey]};">
-        <strong>📝 This week's exam: ${escapeHtml(SUBJECTS[examSubjectKey].name)}</strong>
-        <div style="color:var(--muted); font-size:0.85rem; margin-top:2px;">A full, timed real past paper — no hints, no read-aloud, just like the real thing.</div>
-        <button class="btn block" id="exam-start-btn" style="margin-top:12px;">Start this week's exam</button>
-      </div>
-    `
-    : "";
-
   main.innerHTML = `
     <div class="card">
       <div>
@@ -1356,7 +1328,6 @@ async function renderHome() {
       <div class="subject-grid">${subjectCards}</div>
     </div>
     ${lessonBannerHtml}
-    ${examBannerHtml}
     ${buildCalendarHtml(results)}
     <button class="btn secondary" id="dashboard-btn">📈 View progress dashboard</button>
     <div class="assessor-link" id="assessor-link">🔍 Assessor / parent view</div>
@@ -1367,14 +1338,45 @@ async function renderHome() {
   });
   document.getElementById("assessor-link").addEventListener("click", openAssessorView);
   document.getElementById("dashboard-btn").addEventListener("click", () => renderDashboard());
-  const examStartBtn = document.getElementById("exam-start-btn");
-  if (examStartBtn) examStartBtn.addEventListener("click", () => startExam(examSubjectKey));
+}
+
+// ---------- EXAM LOCK ----------
+
+// Replaces the home screen while any exam is owed: no lessons, no revision, no dashboard.
+// The assessor link stays, so a parent can still get in.
+function renderExamLock(owed) {
+  destroyActiveCharts();
+  const { subjectKey, slotStart } = owed[0];
+  const name = SUBJECTS[subjectKey].name;
+  const daysLate = Math.round((new Date(new Date().toDateString()) - slotStart) / 86400000);
+  const when = daysLate === 0 ? "Today's exam" : `This exam was due ${daysLate} day${daysLate === 1 ? "" : "s"} ago`;
+  const more = owed.length > 1 ? ` You have ${owed.length} exams to do, oldest first.` : "";
+  main.innerHTML = `
+    <div class="card" style="border:2px solid ${SUBJECT_COLOR[subjectKey]};">
+      <strong>📝 ${escapeHtml(name)} exam</strong>
+      <div style="margin-top:6px;">${when}.${more}</div>
+      <div style="color:var(--muted); font-size:0.85rem; margin-top:6px;">A full, timed real past paper. Lessons and revision open again once it's done.</div>
+      <button class="btn block" id="exam-start-btn" style="margin-top:12px;">Start the ${escapeHtml(name)} exam</button>
+    </div>
+    <div class="assessor-link" id="assessor-link">🔍 Assessor / parent view</div>
+  `;
+  document.getElementById("exam-start-btn").addEventListener("click", () => startExam(subjectKey));
+  document.getElementById("assessor-link").addEventListener("click", openAssessorView);
+}
+
+// True (and shows the lock screen) if this profile owes an exam.
+async function showExamLockIfOwed() {
+  const owed = pendingExams(await getResults({ profile: state.profile }));
+  if (!owed.length) return false;
+  renderExamLock(owed);
+  return true;
 }
 
 // ---------- SUBJECT (mixed CTA + topic picker) ----------
 
 async function renderSubject(subjectKey) {
   destroyActiveCharts();
+  if (await showExamLockIfOwed()) return;
   const subject = SUBJECTS[subjectKey];
   state.subjectKey = subjectKey;
   main.innerHTML = `<div class="empty-state">Loading…</div>`;
@@ -1445,47 +1447,46 @@ async function renderSubject(subjectKey) {
   }
 }
 
-// ---------- DAILY LESSON (taught before her first session of the day) ----------
+// ---------- LESSONS (owed before she can revise) ----------
 //
 // If she has been getting a Maths or Science topic wrong (the same "3 wrong in a row" rule
-// used everywhere else for weak topics), she is taught ONE short lesson per day before any
-// revision session starts. It is a hard gate: startSession()/startExam() below check
-// getPendingLesson() first. The lesson ends with 2 check questions; her answers are saved
-// (mode: "lesson", hidden from every session statistic — see storage.js) so the assessor view
-// can show what was taught and how the checks went. Which lesson comes up is decided by the
-// pure function pickLessonForToday() in js/lessons.js.
+// used everywhere else for weak topics), one lesson is owed for that day. Missed days stack,
+// up to MAX_LESSONS_PER_DAY are shown in a day, and none on a Saturday (see js/schedule.js).
+// It is a hard gate: startSession() checks getPendingLesson() first. A lesson only counts
+// once she gets at least 1 of its 2 check questions right. Her answers are saved (mode:
+// "lesson", hidden from every session statistic — see storage.js) for the assessor view.
 
 function lessonDoneFlagKey(profile) {
-  return `gcse_revision_lesson_done_${profile}`;
+  return `gcse_revision_lessons_done_${profile}`;
 }
 
-// A same-device backstop, set the moment a lesson is finished even if saving to the shared
-// store fails — otherwise a storage problem could trap her in the lesson gate forever.
-function lessonDoneToday(profile) {
+// A same-device backstop counting today's finished lessons, so a failed save to the shared
+// store can't trap her in the lesson gate.
+function lessonsDoneTodayHere(profile) {
   try {
-    return localStorage.getItem(lessonDoneFlagKey(profile)) === new Date().toDateString();
+    const saved = JSON.parse(localStorage.getItem(lessonDoneFlagKey(profile)));
+    return saved && saved.day === new Date().toDateString() ? saved.count : 0;
   } catch (err) {
-    return false;
+    return 0;
   }
 }
 
-function markLessonDoneToday(profile) {
+function markLessonDone(profile) {
   try {
-    localStorage.setItem(lessonDoneFlagKey(profile), new Date().toDateString());
+    const count = lessonsDoneTodayHere(profile) + 1;
+    localStorage.setItem(lessonDoneFlagKey(profile), JSON.stringify({ day: new Date().toDateString(), count }));
   } catch (err) {
     console.error("Could not save lesson flag", err);
   }
 }
 
-async function getPendingLesson() {
-  const profile = state.profile;
-  if (!profile || lessonDoneToday(profile)) return null;
-  const [results, lessonRecords] = await Promise.all([getResults({ profile }), getLessonRecords({ profile })]);
+// The weak topics (with a lesson) as they stood just before `before`.
+function weakLessonTopics(results, before) {
   const weak = [];
   subjectsWithLessons().forEach((subjectKey) => {
-    const flat = flattenAnswers(results.filter((r) => r.subject === subjectKey));
+    const flat = flattenAnswers(results.filter((r) => r.subject === subjectKey && new Date(r.timestamp) < before));
     computeWeakTopics(flat)
-      .filter((w) => w.streak >= WEAK_STREAK_THRESHOLD)
+      .filter((w) => w.streak >= WEAK_STREAK_THRESHOLD && lessonsForTopic(subjectKey, w.topicId).length)
       .forEach((w) => {
         // The questions in the current wrong streak — used to pick the lesson that matches them.
         const prompts = flat
@@ -1495,7 +1496,22 @@ async function getPendingLesson() {
         weak.push({ subject: subjectKey, ...w, prompts });
       });
   });
-  return pickLessonForToday({ weak, lessonRecords });
+  return weak;
+}
+
+async function getPendingLesson() {
+  const profile = state.profile;
+  if (!profile) return null;
+  const [results, lessonRecords] = await Promise.all([getResults({ profile }), getLessonRecords({ profile })]);
+  const due = lessonsDue({
+    lessonRecords,
+    hadWeakTopic: (before) => weakLessonTopics(results, before).length > 0,
+    extraDoneToday: lessonsDoneTodayHere(profile),
+  });
+  if (!due.today) return null;
+  // If every weak topic has since been cleared there is nothing to teach, so nothing is due.
+  const pick = pickLessonForToday({ weak: weakLessonTopics(results, new Date(Date.now() + 86400000)), lessonRecords });
+  return pick ? { ...pick, due: due.today, owed: due.owed } : null;
 }
 
 // The reading part of a lesson (explanation, worked example, watch-outs) — shared by the
@@ -1546,17 +1562,17 @@ function checkSpeechText(c) {
   return parts.join(". ");
 }
 
-function renderLesson(pending, onDone) {
+function renderLesson(pending, onDone, attempt = 1, earlier = []) {
   destroyActiveCharts();
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   const { lesson, weak } = pending;
-  const checks = pickChecks(lesson, 2);
-  const startedAt = Date.now();
+  const checks = pickChecks(lesson, attempt, earlier.slice(-2).map((g) => g.check.id));
+  const startedAt = pending.startedAt || (pending.startedAt = Date.now());
   const given = [];
 
   main.innerHTML = `
     <div class="card lesson-card">
-      <div class="lesson-tag">📘 Today's lesson</div>
+      <div class="lesson-tag">📘 ${attempt > 1 ? "Let's go through it again" : pending.due > 1 ? `Lesson 1 of ${pending.due}` : "Lesson"}</div>
       <h2 class="lesson-title">${escapeHtml(lesson.title)}</h2>
       <div class="lesson-why">${escapeHtml(SUBJECTS[weak.subject].name)} · ${escapeHtml(weak.topicTitle)} has been wrong ${weak.streak} times in a row, so let's go over it before you start. ${escapeHtml(lesson.why)}</div>
       ${audioHelpOn() ? `<div class="speak-row"><button class="btn secondary small" type="button" data-speak-lesson="${escapeHtml(lesson.id)}">🔊 Read the lesson to me</button><button class="btn secondary small" type="button" data-speak-stop="1">⏹ Stop</button></div>` : ""}
@@ -1628,12 +1644,18 @@ function renderLesson(pending, onDone) {
         audioHelpOn() ? `<div class="speak-row">${speakBtnHtml(`${ok ? "Correct." : "Not quite."} The answer is ${correctAnswerDisplay(c)}. ${c.explanation}`, "🔊 Read the answer")}</div>` : ""
       }`;
       if (c.type === "short") document.getElementById("lesson-short").readOnly = true;
-      btn.textContent = isLastCheck ? "Finish lesson" : "Next check question";
+      btn.textContent = !isLastCheck ? "Next check question" : given.some((x) => x.correct) ? "Finish lesson" : "Go through the lesson again";
     });
   }
 
   async function finishLesson() {
-    const correctCount = given.filter((g) => g.correct).length;
+    const all = [...earlier, ...given];
+    // Neither right: the same lesson again, straight away, with different questions.
+    if (!given.some((g) => g.correct)) {
+      renderLesson(pending, onDone, attempt + 1, all);
+      return;
+    }
+    const correctCount = all.filter((g) => g.correct).length;
     const record = {
       profile: state.profile,
       subject: lesson.subject,
@@ -1649,11 +1671,12 @@ function renderLesson(pending, onDone) {
       timedOut: false,
       sessionTitle: `Lesson: ${lesson.title}`,
       score: correctCount,
-      total: given.length,
-      percentage: Math.round((correctCount / given.length) * 100),
+      total: all.length,
+      percentage: Math.round((correctCount / all.length) * 100),
+      attempts: attempt,
       durationSeconds: Math.round((Date.now() - startedAt) / 1000),
       timestamp: new Date().toISOString(),
-      answers: given.map((g) => ({
+      answers: all.map((g) => ({
         questionId: g.check.id,
         topicId: weak.topicId,
         topicTitle: weak.topicTitle,
@@ -1672,7 +1695,7 @@ function renderLesson(pending, onDone) {
         usedAudio: false,
       })),
     };
-    markLessonDoneToday(state.profile);
+    markLessonDone(state.profile);
     try {
       await saveResult(record);
     } catch (err) {
@@ -1682,8 +1705,8 @@ function renderLesson(pending, onDone) {
       <div class="card lesson-card" style="text-align:center;">
         <div style="font-size:2.4rem;">📘</div>
         <h2 class="lesson-title">Lesson done</h2>
-        <p>You got ${correctCount} of ${given.length} check questions right. Now on to your revision.</p>
-        <button class="btn block" id="lesson-continue-btn" type="button">Start my revision</button>
+        <p>You got ${given.filter((g) => g.correct).length} of ${given.length} check questions right.</p>
+        <button class="btn block" id="lesson-continue-btn" type="button">Continue</button>
       </div>
     `;
     document.getElementById("lesson-continue-btn").addEventListener("click", () => onDone());
@@ -1699,7 +1722,9 @@ function renderLesson(pending, onDone) {
 // ---------- SESSION RUNNER ----------
 
 async function startSession(subjectKey, { mode, topicId }) {
-  // Hard gate: today's lesson (if one is due) comes before any session.
+  // Hard gates: an owed exam comes first, then any lessons due. Neither lessons nor
+  // revision is required on exam day.
+  if (await showExamLockIfOwed()) return;
   const pendingLesson = await getPendingLesson();
   if (pendingLesson) {
     renderLesson(pendingLesson, () => startSession(subjectKey, { mode, topicId }));
@@ -1722,11 +1747,6 @@ async function startSession(subjectKey, { mode, topicId }) {
 // instead of the normal count-up clock. No daily-done gate here — exam mode
 // is independent of daily/topic practice.
 async function startExam(subjectKey) {
-  const pendingLesson = await getPendingLesson();
-  if (pendingLesson) {
-    renderLesson(pendingLesson, () => startExam(subjectKey));
-    return;
-  }
   const priorResults = await getResults({ profile: state.profile, subject: subjectKey });
   const paper = pickExamPaper(subjectKey, priorResults);
   if (!paper) {
@@ -3257,6 +3277,7 @@ async function renderAssessorProfile(profileName) {
 // ---------- DASHBOARD ----------
 
 async function renderDashboard(preselectSubject) {
+  if (await showExamLockIfOwed()) return;
   main.innerHTML = `<div class="empty-state">Loading dashboard…</div>`;
   await renderDashboardScreen(main, {
     profile: state.profile,

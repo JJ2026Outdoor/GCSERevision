@@ -3,8 +3,8 @@ import { LESSONS } from "../data/lessons.js";
 // ---------- picking today's lesson ----------
 //
 // A learner who has been getting a topic wrong (the same "3 wrong in a row" rule the app
-// already uses to flag weak topics) is taught ONE short lesson per day, before her first
-// revision session of that day. Pure functions with no DOM or storage access, so they can be
+// already uses to flag weak topics) is taught short lessons before she can revise. How many
+// are owed is worked out in js/schedule.js; this file picks which one. Pure functions with no DOM or storage access, so they can be
 // tested directly.
 
 // A lesson belongs to its own topic and to any others listed in `alsoTopics` (past papers mix
@@ -21,17 +21,13 @@ export function getLesson(id) {
   return LESSONS.find((l) => l.id === id) || null;
 }
 
-function startOfDayKey(d) {
-  return new Date(d).toDateString();
-}
-
 // weak: [{ subject, topicId, topicTitle, streak }] — weak topics across the subjects that have
 //   lessons (streak = how many wrong answers in a row).
 // lessonRecords: this profile's saved lesson records ({ topicId, lessonId, timestamp, ... }).
-// Returns { lesson, weak } or null when no lesson is due today.
+// Returns { lesson, weak } or null when there is nothing to teach.
 //
 // Rules:
-//  1. Only one lesson per calendar day — if one has already been done today, nothing is due.
+//  1. How many lessons are due is decided by the caller, not here.
 //  2. Only weak topics that actually have a lesson count.
 //  3. Rotate: the weak topic taught longest ago (or never) goes first, so five weak topics get
 //     five different lessons on five different days. Ties go to the longer wrong streak.
@@ -42,9 +38,6 @@ function startOfDayKey(d) {
 //     thing on consecutive days. If nothing matches (or no prompts are given), it falls back to
 //     the lesson seen least recently, never-seen first in the order they are written.
 export function pickLessonForToday({ weak, lessonRecords, now = new Date() }) {
-  const today = startOfDayKey(now);
-  if (lessonRecords.some((r) => startOfDayKey(r.timestamp) === today)) return null;
-
   const candidates = weak.filter((w) => lessonsForTopic(w.subject, w.topicId).length > 0);
   if (!candidates.length) return null;
 
@@ -78,12 +71,22 @@ export function pickLessonForToday({ weak, lessonRecords, now = new Date() }) {
   return { lesson: pool[0].l, weak: chosen };
 }
 
-// Picks 2 distinct check questions from a lesson's pool of 4.
-export function pickChecks(lesson, n = 2) {
-  const pool = lesson.checks.slice();
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, n);
+// Picks 2 distinct check questions from a lesson's pool (at least 4). previousIds are the
+// ones just failed: the first retry uses only different questions. After that the pool is
+// used up, so it reshuffles, never repeating the exact same pair twice running.
+export function pickChecks(lesson, attempt = 1, previousIds = [], n = 2) {
+  const shuffle = (list) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
+  const unused = lesson.checks.filter((c) => !previousIds.includes(c.id));
+  if (attempt <= 2 && unused.length >= n) return shuffle(unused).slice(0, n);
+  let picked;
+  do {
+    picked = shuffle(lesson.checks.slice()).slice(0, n);
+  } while (picked.every((c) => previousIds.includes(c.id)));
+  return picked;
 }
