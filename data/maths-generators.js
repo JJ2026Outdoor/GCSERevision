@@ -9,6 +9,8 @@
 // hand-written one (type/prompt/accept-or-options/explanation); app code
 // tags on a stable `id` and the topic info, same as static questions.
 
+import { rectangleDiagram, cuboidDiagram, rightTriangleDiagram } from "./diagrams.js";
+
 function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
@@ -175,6 +177,7 @@ function rectangleAreaGenerator() {
   return {
     type: "short",
     prompt: `Find the area of a rectangle with length ${l}cm and width ${w}cm.`,
+    image: rectangleDiagram(l, w),
     accept: [String(area), `${area}cm2`, `${area}cm^2`],
     explanation: `Area = length × width = ${l} × ${w} = ${area}cm².`,
   };
@@ -188,6 +191,7 @@ function cuboidVolumeGenerator() {
   return {
     type: "short",
     prompt: `Find the volume of a cuboid with length ${l}cm, width ${w}cm and height ${h}cm.`,
+    image: cuboidDiagram(l, w, h),
     accept: [String(vol), `${vol}cm3`, `${vol}cm^3`],
     explanation: `Volume = length × width × height = ${l} × ${w} × ${h} = ${vol}cm³.`,
   };
@@ -212,6 +216,7 @@ function pythagorasGenerator() {
   return {
     type: "short",
     prompt: `A right-angled triangle has shorter sides ${sa}cm and ${sb}cm. Find the length of the hypotenuse.`,
+    image: rightTriangleDiagram(sb, sa),
     accept: [String(sc), `${sc}cm`],
     explanation: `By Pythagoras' theorem: ${sa}² + ${sb}² = ${sa * sa} + ${sb * sb} = ${sc * sc}. The square root of ${sc * sc} is ${sc}cm.`,
   };
