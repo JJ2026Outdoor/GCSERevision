@@ -46,7 +46,8 @@ function tagQuestions(topic) {
     ...q,
     topicId: topic.id,
     topicTitle: topic.title,
-    passage: topic.passage || null
+    // A question can set passage: null when it carries its own quote in the prompt.
+    passage: q.passage === null ? null : topic.passage || null
   }));
 }
 
