@@ -3,7 +3,7 @@
 // is no stored "locked" flag that can drift out of step with what she has done.
 
 export const EXAM_START = new Date(2027, 0, 2); // Saturday 2 January 2027
-export const EXAM_SUBJECTS = ["maths", "science", "english"];
+export const EXAM_SUBJECTS = ["maths", "science"]; // English left out for now: its papers are too short
 export const LESSON_START = new Date(2026, 11, 28); // lessons stack from this day
 export const MAX_LESSONS_PER_DAY = 3;
 

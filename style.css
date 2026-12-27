@@ -523,6 +523,10 @@ input.text-answer:focus { outline: none; border-color: var(--primary); }
 
 .dash-tab.active { background: var(--text); color: #fff; border-color: var(--text); }
 
+.assessor-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.assessor-tab { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card-bg); color: inherit; font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.assessor-tab.active { background: var(--text); color: #fff; border-color: var(--text); }
+
 .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
 
 .stat-box {

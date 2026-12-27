@@ -1499,15 +1499,19 @@ function weakLessonTopics(results, before) {
   return weak;
 }
 
-async function getPendingLesson() {
-  const profile = state.profile;
-  if (!profile) return null;
-  const [results, lessonRecords] = await Promise.all([getResults({ profile }), getLessonRecords({ profile })]);
-  const due = lessonsDue({
+function lessonCount(profile, results, lessonRecords) {
+  return lessonsDue({
     lessonRecords,
     hadWeakTopic: (before) => weakLessonTopics(results, before).length > 0,
     extraDoneToday: lessonsDoneTodayHere(profile),
   });
+}
+
+async function getPendingLesson() {
+  const profile = state.profile;
+  if (!profile) return null;
+  const [results, lessonRecords] = await Promise.all([getResults({ profile }), getLessonRecords({ profile })]);
+  const due = lessonCount(profile, results, lessonRecords);
   if (!due.today) return null;
   // If every weak topic has since been cleared there is nothing to teach, so nothing is due.
   const pick = pickLessonForToday({ weak: weakLessonTopics(results, new Date(Date.now() + 86400000)), lessonRecords });
@@ -2904,7 +2908,7 @@ function buildAssessorLessonsHtml(lessonRecords) {
   return `
     <div class="card">
       <h3 style="margin-top:0;">Lessons taught</h3>
-      <div style="color:var(--muted); font-size:0.85rem; margin-top:-6px; margin-bottom:10px;">When a Maths or Science topic has been wrong 3 times in a row, one short lesson is taught before her first session of the day (a different weak topic each day). These are kept separate from her sessions and don't change any average.</div>
+      <div style="color:var(--muted); font-size:0.85rem; margin-top:-6px; margin-bottom:10px;">When a Maths or Science topic has been wrong 3 times in a row, a lesson is owed for each day (not Saturdays) before she can revise. Missed days stack, up to 3 are shown a day, and she needs 1 of 2 checks right. These are kept separate from her sessions and don't change any average.</div>
       ${rows || `<div class="empty-state">No lessons taught yet.</div>`}
       <button class="btn secondary small" id="assessor-lib-btn2" type="button" style="margin-top:6px;">📘 Browse all lessons</button>
     </div>
@@ -3198,19 +3202,36 @@ async function renderAssessorProfile(profileName) {
     })
     .join("");
 
+  const owedExams = pendingExams(results);
+  const owedLessons = lessonCount(profileName, results, lessonRecords).owed;
+  const examList = owedExams
+    .map((e) => `${SUBJECTS[e.subjectKey].name} (${e.slotStart.toLocaleDateString("en-GB", { day: "numeric", month: "short" })})`)
+    .join(", ");
+  const owedHtml = `
+    <div class="card">
+      <h3 style="margin-top:0;">Owed right now</h3>
+      <div><strong>Exams: ${owedExams.length}</strong>${examList ? ` — ${escapeHtml(examList)}` : ""}</div>
+      <div style="margin-top:4px;"><strong>Lessons: ${owedLessons}</strong></div>
+    </div>
+  `;
+  const tabs = [
+    ["overview", "Overview", owedHtml + dialsSectionHtml + weakSummaryHtml + helpSummaryHtml],
+    ["calendar", "Calendar", calendarSectionHtml],
+    ["exams", "Exam papers", examPapersHtml],
+    ["lessons", `Lessons (${lessonRecords.length})`, buildAssessorLessonsHtml(lessonRecords)],
+    ["history", `History (${results.length})`, sessionRows || `<div class="empty-state">No sessions yet.</div>`],
+  ];
+
   main.innerHTML = `
     <span class="back-link" id="back-assessor">&larr; All profiles</span>
     <div class="card">
       <h2 style="margin-top:0;">${escapeHtml(profileName)}</h2>
       <div style="color:var(--muted); font-size:0.88rem; margin-top:-8px;">${results.length} session${results.length === 1 ? "" : "s"} recorded — tap one to see every question and answer.</div>
     </div>
-    ${dialsSectionHtml}
-    ${calendarSectionHtml}
-    ${weakSummaryHtml}
-    ${buildAssessorLessonsHtml(lessonRecords)}
-    ${helpSummaryHtml}
-    ${examPapersHtml}
-    ${sessionRows || `<div class="empty-state">No sessions yet.</div>`}
+    <div class="assessor-tabs">${tabs
+      .map(([key, label], i) => `<button type="button" class="assessor-tab${i === 0 ? " active" : ""}" data-tab="${key}">${label}</button>`)
+      .join("")}</div>
+    ${tabs.map(([key, , html], i) => `<div data-tab-panel="${key}"${i === 0 ? "" : " hidden"}>${html}</div>`).join("")}
   `;
 
   // The calendar keeps its own little bit of view state (which month is
@@ -3218,6 +3239,15 @@ async function renderAssessorProfile(profileName) {
   // ever re-renders the #assessor-cal-wrap contents below, not the whole
   // assessor screen, so it doesn't re-fetch results or collapse any expanded
   // session rows elsewhere on the page.
+  main.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      main.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+      main.querySelectorAll("[data-tab-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.tabPanel !== btn.dataset.tab;
+      });
+    });
+  });
+
   const calViewDate = new Date();
   calViewDate.setDate(1);
 
