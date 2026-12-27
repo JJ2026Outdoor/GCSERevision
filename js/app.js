@@ -10,7 +10,7 @@ import {
   timeAllowedMinutes,
   UNCONFIRMED_TIME_ALLOWED_PAPER_KEYS
 } from "./subjects.js";
-import { initStorage, getMode, getCurrentProfile, setCurrentProfile, saveResult, getResults, getLessonRecords, getAllProfiles, getProfileSettings, setProfileSettings } from "./storage.js";
+import { initStorage, getMode, getCurrentProfile, setCurrentProfile, saveResult, getResults, getLessonRecords, getAllProfiles, getProfileSettings, setProfileSettings, saveSharedSettings, syncProfileSettings } from "./storage.js";
 import { pickLessonForToday, pickChecks, subjectsWithLessons, lessonsForTopic } from "./lessons.js";
 import { pendingExams, lessonsDue } from "./schedule.js";
 import { isCorrect, correctAnswerDisplay, userAnswerDisplay, optionLabel, classifyAngleDeg } from "./marking.js";
@@ -178,6 +178,15 @@ async function promptForProfile() {
   const { name, settings } = await showProfileNameModal(existing, existingSettings);
   setCurrentProfile(name);
   setProfileSettings(name, settings);
+  // Only share a real change, so picking a name on a new device can't overwrite
+  // that profile's settings with blank defaults.
+  if (name === existing && JSON.stringify(settings) !== JSON.stringify(existingSettings)) {
+    try {
+      await saveSharedSettings(name, settings);
+    } catch (err) {
+      console.error("Could not share settings", err);
+    }
+  }
   state.profile = name;
   state.profileSettings = settings;
   applyDisplaySettings(settings);
@@ -1267,6 +1276,15 @@ function computeStreak(results) {
 async function renderHome() {
   destroyActiveCharts();
   main.innerHTML = `<div class="empty-state">Loading your progress…</div>`;
+  try {
+    const shared = await syncProfileSettings(state.profile);
+    if (shared) {
+      state.profileSettings = shared;
+      applyDisplaySettings(shared);
+    }
+  } catch (err) {
+    console.error("Could not fetch shared settings", err);
+  }
   const results = await getResults({ profile: state.profile });
   const owedExams = pendingExams(results);
   if (owedExams.length) {
@@ -3202,6 +3220,22 @@ async function renderAssessorProfile(profileName) {
     })
     .join("");
 
+  const current = (await syncProfileSettings(profileName)) || getProfileSettings(profileName);
+  const settingsHtml = `
+    <div class="card">
+      <h3 style="margin-top:0;">Settings for ${escapeHtml(profileName)}</h3>
+      <div style="color:var(--muted); font-size:0.85rem; margin-bottom:10px;">Saving replaces the settings on their device the next time they open the home screen.</div>
+      <label class="profile-modal-checkbox"><input type="checkbox" id="set-dyslexia" ${current.dyslexia ? "checked" : ""} /> Dyslexia-friendly font and spacing</label>
+      <label class="profile-modal-checkbox"><input type="checkbox" id="set-audio" ${current.audioHelp ? "checked" : ""} /> "Read aloud" button on questions</label>
+      <label style="display:block; margin-top:10px;">Background
+        <select id="set-background" class="text-answer">
+          ${BACKGROUND_THEMES.map((t) => `<option value="${t.key}" ${t.key === current.background ? "selected" : ""}>${escapeHtml(t.label)}</option>`).join("")}
+        </select>
+      </label>
+      <button class="btn block" id="set-save" type="button" style="margin-top:12px;">Save settings</button>
+      <div id="set-status" role="status" style="margin-top:8px;"></div>
+    </div>
+  `;
   const owedExams = pendingExams(results);
   const owedLessons = lessonCount(profileName, results, lessonRecords).owed;
   const examList = owedExams
@@ -3219,6 +3253,7 @@ async function renderAssessorProfile(profileName) {
     ["calendar", "Calendar", calendarSectionHtml],
     ["exams", "Exam papers", examPapersHtml],
     ["lessons", `Lessons (${lessonRecords.length})`, buildAssessorLessonsHtml(lessonRecords)],
+    ["settings", "Settings", settingsHtml],
     ["history", `History (${results.length})`, sessionRows || `<div class="empty-state">No sessions yet.</div>`],
   ];
 
@@ -3246,6 +3281,27 @@ async function renderAssessorProfile(profileName) {
         panel.hidden = panel.dataset.tabPanel !== btn.dataset.tab;
       });
     });
+  });
+
+  document.getElementById("set-save").addEventListener("click", async () => {
+    const status = document.getElementById("set-status");
+    const settings = {
+      dyslexia: document.getElementById("set-dyslexia").checked,
+      audioHelp: document.getElementById("set-audio").checked,
+      background: document.getElementById("set-background").value,
+    };
+    status.textContent = "Saving…";
+    try {
+      await saveSharedSettings(profileName, settings);
+      if (profileName === state.profile) {
+        state.profileSettings = settings;
+        applyDisplaySettings(settings);
+      }
+      status.textContent = getMode() === "cloud" ? "Saved and synced." : "Saved on this device only (not synced).";
+    } catch (err) {
+      console.error("Could not save settings", err);
+      status.textContent = "Couldn't save. Check the connection and try again.";
+    }
   });
 
   const calViewDate = new Date();

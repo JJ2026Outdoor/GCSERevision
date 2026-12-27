@@ -46,8 +46,8 @@ function tagQuestions(topic) {
     ...q,
     topicId: topic.id,
     topicTitle: topic.title,
-    // A question can set passage: null when it carries its own quote in the prompt.
-    passage: q.passage === null ? null : topic.passage || null
+    // A question can bring its own passage, or set null when the quote is in the prompt.
+    passage: q.passage !== undefined ? q.passage : topic.passage || null
   }));
 }
 
@@ -409,10 +409,13 @@ export function buildSession(subjectKey, { mode, topicId, paperKey } = { mode: "
   const matchingPrior = priorResults.filter((r) => r.mode === "daily" && r.topicId === null);
   const lastSession = matchingPrior[matchingPrior.length - 1];
   const excludeIds = new Set(lastSession ? (lastSession.answers || []).map((a) => a.questionId) : []);
-  const topics = subject.topics;
+  // Self-marked writing practice stays in topic practice only. The starting topic moves on
+  // each session, so subjects with more than five topics still cover all of them.
+  const topics = subject.topics.filter((t) => getTopicQuestionPool(subjectKey, t.id).some((q) => q.type !== "selfmark"));
+  const start = matchingPrior.length * SESSION_LENGTH;
   const questions = [];
   for (let i = 0; i < SESSION_LENGTH; i++) {
-    const topic = topics[i % topics.length];
+    const topic = topics[(start + i) % topics.length];
     const pool = getTopicQuestionPool(subjectKey, topic.id);
     const level = computeTopicLevel(flat, topic.id);
     const [picked] = drawGraded(pool, level, 1, excludeIds);

@@ -137,6 +137,7 @@ export async function getResults({ profile, subject, includeLessons = false } = 
   } else {
     results = readLocalResults();
   }
+  results = results.filter((r) => r.mode !== "settings");
   if (!includeLessons) results = results.filter((r) => r.mode !== "lesson");
   if (profile) results = results.filter((r) => r.profile === profile);
   if (subject) results = results.filter((r) => r.subject === subject);
@@ -151,4 +152,32 @@ export async function getLessonRecords({ profile } = {}) {
 export async function getAllProfiles() {
   const results = mode === "cloud" ? await getResults() : readLocalResults();
   return [...new Set(results.map((r) => r.profile))];
+}
+
+// ---------- settings shared between devices ----------
+//
+// So the assessor can change a profile's settings from another device, each change is also
+// saved as a record in the results store (tagged mode: "settings", which the existing
+// Firestore rules already allow). getResults() never returns these. The newest one wins.
+export async function saveSharedSettings(profile, settings) {
+  setProfileSettings(profile, settings);
+  await saveResult({ profile, mode: "settings", settings, timestamp: new Date().toISOString() });
+}
+
+// Returns the newest shared settings for a profile (and keeps a copy on this device),
+// or null if none have ever been saved.
+export async function syncProfileSettings(profile) {
+  let all;
+  if (mode === "cloud") {
+    const { collection, getDocs } = firestoreFns;
+    all = (await getDocs(collection(db, "results"))).docs.map((d) => d.data());
+  } else {
+    all = readLocalResults();
+  }
+  const latest = all
+    .filter((r) => r.mode === "settings" && r.profile === profile)
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
+  if (!latest) return null;
+  setProfileSettings(profile, latest.settings);
+  return getProfileSettings(profile);
 }
