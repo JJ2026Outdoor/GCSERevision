@@ -270,6 +270,83 @@ function probabilityGenerator() {
   };
 }
 
+// ---------- maths-6: Money & Finance (Unit 1) ----------
+// All sums are done in whole pence so the answers are exact.
+
+const pounds = (pence) => (pence % 100 === 0 ? String(pence / 100) : (pence / 100).toFixed(2));
+const gbp = (pence) => `£${pounds(pence)}`;
+function money(prompt, pence, explanation) {
+  const value = pence / 100;
+  return { type: "short", prompt: `${prompt} Give your answer in pounds.`, accept: [...new Set([pounds(pence), value.toFixed(2), String(value)])], explanation };
+}
+
+function wagesGenerator() {
+  const hours = randomInt(12, 38), rate = choice([900, 1050, 1120, 1240, 1300]);
+  return money(`Sam works ${hours} hours at ${gbp(rate)} an hour. How much does Sam earn?`, hours * rate, `${hours} × ${gbp(rate)} = ${gbp(hours * rate)}.`);
+}
+function overtimeGenerator() {
+  const basic = randomInt(30, 37), extra = randomInt(2, 8), rate = choice([1000, 1200, 1400, 1600]);
+  const total = basic * rate + extra * rate * 1.5;
+  return money(`Ali is paid ${gbp(rate)} an hour for ${basic} hours, then time and a half for ${extra} hours of overtime. What is Ali's total pay?`, total, `Basic pay ${gbp(basic * rate)}. Overtime rate ${gbp(rate * 1.5)} × ${extra} = ${gbp(extra * rate * 1.5)}. Total ${gbp(total)}.`);
+}
+function incomeTaxGenerator() {
+  const allowance = 12570, salary = randomInt(16, 45) * 1000, tax = (salary - allowance) * 20;
+  return money(`Jo earns £${salary} a year. The first £${allowance} is tax free and the rest is taxed at 20%. How much tax does Jo pay in a year?`, tax, `Taxable pay is £${salary} − £${allowance} = £${salary - allowance}. 20% of that is ${gbp(tax)}.`);
+}
+function vatGenerator() {
+  const net = randomInt(4, 80) * 500, total = net * 1.2;
+  return money(`A bill is ${gbp(net)} before VAT. VAT is charged at 20%. What is the total bill?`, total, `20% of ${gbp(net)} is ${gbp(net * 0.2)}, so the total is ${gbp(total)}.`);
+}
+function discountGenerator() {
+  const price = randomInt(4, 60) * 500, off = choice([10, 15, 20, 25, 30]), sale = (price * (100 - off)) / 100;
+  return money(`A coat costs ${gbp(price)}. In a sale there is ${off}% off. What is the sale price?`, sale, `${off}% of ${gbp(price)} is ${gbp(price - sale)}. Take that away to get ${gbp(sale)}.`);
+}
+function profitGenerator() {
+  const cost = randomInt(2, 30) * 200, percent = choice([10, 20, 25, 50, 75]), sell = (cost * (100 + percent)) / 100;
+  return { type: "short", prompt: `A stall buys a bag for ${gbp(cost)} and sells it for ${gbp(sell)}. What is the percentage profit?`, accept: [String(percent), `${percent}%`], explanation: `Profit is ${gbp(sell - cost)}. ${gbp(sell - cost)} ÷ ${gbp(cost)} × 100 = ${percent}%.` };
+}
+function bestBuyGenerator() {
+  const unit = choice([25, 30, 35, 40]);
+  const small = randomInt(3, 5), large = small * 2 + randomInt(0, 2), better = choice([true, false]);
+  const smallPrice = small * unit, largePrice = large * (better ? unit - 5 : unit + 5);
+  const options = [`The pack of ${large}`, `The pack of ${small}`, "They cost the same per can"];
+  return { type: "mcq", prompt: `Cans are sold as ${small} for ${gbp(smallPrice)} or ${large} for ${gbp(largePrice)}. Which is better value?`, options, correctIndex: better ? 0 : 1, explanation: `Per can: ${smallPrice / small}p in the pack of ${small} and ${largePrice / large}p in the pack of ${large}. The lower price per can is better value.` };
+}
+function exchangeGenerator() {
+  const rate = choice([110, 115, 120, 125]), amount = randomInt(2, 20) * 20, euros = (amount * rate) / 100;
+  const back = choice([true, false]);
+  if (back) return money(`The exchange rate is £1 = €${(rate / 100).toFixed(2)}. Change €${euros} back into pounds.`, amount * 100, `Divide euros by the rate: ${euros} ÷ ${(rate / 100).toFixed(2)} = £${amount}.`);
+  return { type: "short", prompt: `The exchange rate is £1 = €${(rate / 100).toFixed(2)}. How many euros do you get for £${amount}?`, accept: [String(euros), euros.toFixed(2), `€${euros}`], explanation: `Multiply pounds by the rate: ${amount} × ${(rate / 100).toFixed(2)} = €${euros}.` };
+}
+function simpleInterestGenerator() {
+  const amount = randomInt(2, 40) * 100, rate = randomInt(2, 6), years = randomInt(2, 5), interest = amount * rate * years;
+  return money(`£${amount} is saved at ${rate}% simple interest per year. How much interest is earned in ${years} years?`, interest, `One year earns ${gbp(amount * rate)}. × ${years} years = ${gbp(interest)}.`);
+}
+function compoundInterestGenerator() {
+  const amount = randomInt(2, 30) * 500, rate = choice([2, 4, 5, 10]);
+  const total = (amount * (100 + rate) * (100 + rate)) / 100;
+  return money(`£${amount} is saved at ${rate}% compound interest per year. How much is in the account after 2 years?`, total, `After year 1: ${gbp(amount * (100 + rate))}. Add ${rate}% of that for year 2: ${gbp(total)}.`);
+}
+function energyBillGenerator() {
+  const days = choice([30, 31, 90]), standing = choice([40, 50, 60]), units = randomInt(10, 60) * 10, unit = choice([20, 25, 30]);
+  const total = days * standing + units * unit;
+  return money(`Electricity costs ${unit}p per unit plus a standing charge of ${standing}p a day. What is the bill for ${units} units over ${days} days?`, total, `Units: ${gbp(units * unit)}. Standing charge: ${gbp(days * standing)}. Total ${gbp(total)}.`);
+}
+function loanGenerator() {
+  const months = choice([12, 18, 24, 36]), monthly = randomInt(4, 20) * 1000, borrowed = Math.floor((months * monthly * 0.85) / 10000) * 10000;
+  const extra = months * monthly - borrowed;
+  return money(`A loan of ${gbp(borrowed)} is repaid at ${gbp(monthly)} a month for ${months} months. How much more than the loan is paid back?`, extra, `Total repaid is ${months} × ${gbp(monthly)} = ${gbp(months * monthly)}. Take away the ${gbp(borrowed)} borrowed: ${gbp(extra)}.`);
+}
+function budgetGenerator() {
+  const income = randomInt(12, 24) * 10000, rent = randomInt(40, 70) * 1000, food = randomInt(15, 30) * 1000, bills = randomInt(8, 20) * 1000;
+  const left = income - rent - food - bills;
+  return money(`Each month Kit earns ${gbp(income)} and spends ${gbp(rent)} on rent, ${gbp(food)} on food and ${gbp(bills)} on bills. How much is left?`, left, `${gbp(income)} − ${gbp(rent)} − ${gbp(food)} − ${gbp(bills)} = ${gbp(left)}.`);
+}
+function packsGenerator() {
+  const size = choice([6, 8, 12]), price = choice([150, 240, 325]), packs = randomInt(3, 12), people = (packs - 1) * size + randomInt(1, size - 1);
+  return money(`Cakes come in boxes of ${size} costing ${gbp(price)} each. What is the cost of buying one cake for each of ${people} people?`, packs * price, `${people} ÷ ${size} rounds up to ${packs} boxes. ${packs} × ${gbp(price)} = ${gbp(packs * price)}.`);
+}
+
 export const MATHS_GENERATORS = [
   { id: "m1gen-percent", topicId: "maths-1", grade: "FF", hint: "Try finding 10% of the number first, then use that to build up to the percentage you need.", generate: percentOfGenerator },
   { id: "m1gen-round", topicId: "maths-1", grade: "GG", hint: "Look only at the digit just after the second decimal place to decide whether to round up.", generate: roundingGenerator },
@@ -286,4 +363,18 @@ export const MATHS_GENERATORS = [
   { id: "m5gen-mean", topicId: "maths-5", grade: "GG", hint: "Add all the numbers together, then divide by how many there are.", generate: meanGenerator },
   { id: "m5gen-range", topicId: "maths-5", grade: "GG", hint: "Subtract the smallest number from the largest.", generate: rangeGenerator },
   { id: "m5gen-probability", topicId: "maths-5", grade: "FF", hint: "Count how many balls match what you want out of the total, then simplify that fraction.", generate: probabilityGenerator },
+  { id: "m6gen-wages", topicId: "maths-6", grade: "GG", hint: "Multiply hours by the hourly rate.", generate: wagesGenerator },
+  { id: "m6gen-overtime", topicId: "maths-6", grade: "DD", hint: "Work out the overtime rate first.", generate: overtimeGenerator },
+  { id: "m6gen-incometax", topicId: "maths-6", grade: "DD", hint: "Take off the tax-free amount before finding 20%.", generate: incomeTaxGenerator },
+  { id: "m6gen-vat", topicId: "maths-6", grade: "FF", hint: "Find 10% and double it.", generate: vatGenerator },
+  { id: "m6gen-discount", topicId: "maths-6", grade: "FF", hint: "Work out the discount, then subtract it.", generate: discountGenerator },
+  { id: "m6gen-profit", topicId: "maths-6", grade: "DD", hint: "Divide the profit by what was paid, not the selling price.", generate: profitGenerator },
+  { id: "m6gen-bestbuy", topicId: "maths-6", grade: "EE", hint: "Find the price of one can in each pack.", generate: bestBuyGenerator },
+  { id: "m6gen-exchange", topicId: "maths-6", grade: "EE", hint: "Pounds to euros multiplies; euros to pounds divides.", generate: exchangeGenerator },
+  { id: "m6gen-simpleinterest", topicId: "maths-6", grade: "EE", hint: "Find one year's interest first.", generate: simpleInterestGenerator },
+  { id: "m6gen-compoundinterest", topicId: "maths-6", grade: "CC", hint: "Year 2 interest is worked out on the new total.", generate: compoundInterestGenerator },
+  { id: "m6gen-energybill", topicId: "maths-6", grade: "DD", hint: "Change pence into pounds at the end.", generate: energyBillGenerator },
+  { id: "m6gen-loan", topicId: "maths-6", grade: "EE", hint: "Find the total of all the payments first.", generate: loanGenerator },
+  { id: "m6gen-budget", topicId: "maths-6", grade: "GG", hint: "Subtract each cost from the income.", generate: budgetGenerator },
+  { id: "m6gen-packs", topicId: "maths-6", grade: "EE", hint: "You can't buy part of a box, so round up.", generate: packsGenerator }
 ];

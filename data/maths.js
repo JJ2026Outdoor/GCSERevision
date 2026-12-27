@@ -141,5 +141,13 @@ export const MATHS_TESTS = [
       { id: "m5q23", type: "grid-shade", prompt: "This grid has 40 cells. Shade exactly 3/8 of the grid.", rows: 5, cols: 8, givenShaded: [], matchMode: "count", targetCount: 15, grade: "EE", hint: "Work out how many cells 3/8 of the grid actually is first (3/8 of 40), then shade that many — any 15 cells count, they don't need to be in a particular pattern.", explanation: "3/8 of 40 cells = (3 ÷ 8) × 40 = 15 cells. Any 15 shaded cells are correct — the fraction only depends on how many are shaded, not which ones." },
       { id: "m5q24", type: "grid-shade", prompt: "One cell of this 4×4 grid is already shaded for you. Shade the fewest extra cells needed so the whole pattern has rotational symmetry of order 4 (it looks the same after a 90° turn).", rows: 4, cols: 4, givenShaded: [1], matchMode: "exact", targetShaded: [1, 7, 8, 14], grade: "CC", hint: "Rotate the grid 90° in your head three times from the given cell, marking where it lands each time — a shape with rotational symmetry of order 4 needs all four of those positions shaded.", explanation: "Rotating the given cell (top row, 2nd from left) by 90° three times lands on three more cells. Shading all four — the given one plus the three you find by rotating — gives a pattern that looks identical after every quarter-turn: rotational symmetry of order 4." }
     ]
+  },
+  {
+    id: "maths-6",
+    title: "Money & Finance (Unit 1)",
+    // Questions come from the maths-6 generators in maths-generators.js.
+    // focus = how many of "Today's 5" this topic gets.
+    focus: 2,
+    questions: []
   }
 ];

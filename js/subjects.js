@@ -412,15 +412,17 @@ export function buildSession(subjectKey, { mode, topicId, paperKey } = { mode: "
   // Self-marked writing practice stays in topic practice only. The starting topic moves on
   // each session, so subjects with more than five topics still cover all of them.
   const topics = subject.topics.filter((t) => getTopicQuestionPool(subjectKey, t.id).some((q) => q.type !== "selfmark"));
-  const start = matchingPrior.length * SESSION_LENGTH;
   const questions = [];
-  for (let i = 0; i < SESSION_LENGTH; i++) {
-    const topic = topics[(start + i) % topics.length];
+  const addFrom = (topic, n) => {
     const pool = getTopicQuestionPool(subjectKey, topic.id);
-    const level = computeTopicLevel(flat, topic.id);
-    const [picked] = drawGraded(pool, level, 1, excludeIds);
-    if (picked) questions.push(picked);
-  }
+    questions.push(...drawGraded(pool, computeTopicLevel(flat, topic.id), n, excludeIds));
+  };
+  // A topic with `focus` gets that many questions every time; the rest take turns.
+  topics.filter((t) => t.focus).forEach((t) => addFrom(t, t.focus));
+  const others = topics.filter((t) => !t.focus);
+  const slots = SESSION_LENGTH - questions.length;
+  const start = matchingPrior.length * slots;
+  for (let i = 0; i < slots; i++) addFrom(others[(start + i) % others.length], 1);
   return { mode: "daily", topicId: null, title: "Today's 5 (Mixed)", questions: shuffle(questions) };
 }
 

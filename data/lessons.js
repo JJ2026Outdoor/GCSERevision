@@ -8352,5 +8352,629 @@ export const LESSONS = [
   "alsoTopics": [
    "science-3"
   ]
+ },
+ {
+  "id": "maths-m1",
+  "subject": "maths",
+  "topicId": "maths-6",
+  "title": "Pay and overtime",
+  "why": "Unit 1 often asks what someone earns, including extra hours.",
+  "sections": [
+   {
+    "h": "Basic pay",
+    "p": [
+     "Pay = hours × hourly rate."
+    ],
+    "list": [
+     "Overtime is extra hours, often paid at a higher rate.",
+     "Time and a half = rate × 1.5.",
+     "Double time = rate × 2."
+    ]
+   }
+  ],
+  "worked": {
+   "title": "35 hours at £10, plus 4 hours at time and a half",
+   "steps": [
+    "35 × £10 = £350",
+    "Overtime rate: £10 × 1.5 = £15",
+    "4 × £15 = £60",
+    "£350 + £60 = £410"
+   ],
+   "answer": "£410"
+  },
+  "watch": [
+   "Don't pay the overtime hours at the basic rate.",
+   "Add the basic pay back on at the end."
+  ],
+  "checks": [
+   {
+    "id": "maths-m1-c1",
+    "type": "short",
+    "prompt": "Work out the pay for 20 hours at £11 an hour, in pounds.",
+    "accept": [
+     "220",
+     "220.00"
+    ],
+    "explanation": "20 × £11 = £220."
+   },
+   {
+    "id": "maths-m1-c2",
+    "type": "mcq",
+    "prompt": "What is time and a half for a rate of £12?",
+    "options": [
+     "£13.50",
+     "£18",
+     "£24",
+     "£6"
+    ],
+    "correctIndex": 1,
+    "explanation": "£12 × 1.5 = £18."
+   },
+   {
+    "id": "maths-m1-c3",
+    "type": "short",
+    "prompt": "3 hours of overtime are paid at double time. The basic rate is £9. How much is the overtime pay, in pounds?",
+    "accept": [
+     "54",
+     "54.00"
+    ],
+    "explanation": "Double time is £18, and 3 × £18 = £54."
+   },
+   {
+    "id": "maths-m1-c4",
+    "type": "short",
+    "prompt": "Lee works 30 hours at £10 and 2 hours at time and a half. What is the total, in pounds?",
+    "accept": [
+     "330",
+     "330.00"
+    ],
+    "explanation": "£300 + 2 × £15 = £330."
+   }
+  ],
+  "keywords": [
+   "hourly",
+   "an hour",
+   "overtime",
+   "time and a half",
+   "earn",
+   "total pay"
+  ]
+ },
+ {
+  "id": "maths-m2",
+  "subject": "maths",
+  "topicId": "maths-6",
+  "title": "Income tax and VAT",
+  "why": "Both use percentages, but tax is only taken on part of your pay.",
+  "sections": [
+   {
+    "h": "Income tax",
+    "p": [
+     "First take away the tax-free allowance."
+    ],
+    "list": [
+     "Taxable pay = salary − allowance.",
+     "Then find the tax rate of what is left.",
+     "20% = 10% × 2."
+    ]
+   },
+   {
+    "h": "VAT",
+    "p": [
+     "VAT is added on top of a price."
+    ],
+    "list": [
+     "At 20%, total = price × 1.2."
+    ]
+   }
+  ],
+  "worked": {
+   "title": "£20,000 salary, £12,570 tax free, 20% tax",
+   "steps": [
+    "£20,000 − £12,570 = £7,430",
+    "10% of £7,430 = £743",
+    "20% = £1,486"
+   ],
+   "answer": "£1,486"
+  },
+  "watch": [
+   "Never tax the whole salary if there is an allowance.",
+   "For a total with VAT, add the VAT to the price."
+  ],
+  "checks": [
+   {
+    "id": "maths-m2-c1",
+    "type": "short",
+    "prompt": "A £50 bill has 20% VAT added. What is the total, in pounds?",
+    "accept": [
+     "60",
+     "60.00"
+    ],
+    "explanation": "20% of £50 is £10."
+   },
+   {
+    "id": "maths-m2-c2",
+    "type": "short",
+    "prompt": "The first £10000 is tax free. A salary is £15000. How many pounds are taxed?",
+    "accept": [
+     "5000",
+     "£5,000"
+    ],
+    "explanation": "£15000 − £10000 = £5000."
+   },
+   {
+    "id": "maths-m2-c3",
+    "type": "short",
+    "prompt": "Work out 20% tax on £3000, in pounds.",
+    "accept": [
+     "600",
+     "600.00"
+    ],
+    "explanation": "10% is £300, so 20% is £600."
+   },
+   {
+    "id": "maths-m2-c4",
+    "type": "mcq",
+    "prompt": "Which gives the total after adding 20% VAT?",
+    "options": [
+     "× 0.2",
+     "× 1.02",
+     "× 1.2",
+     "+ 20"
+    ],
+    "correctIndex": 2,
+    "explanation": "120% is 1.2."
+   }
+  ],
+  "keywords": [
+   "tax",
+   "vat",
+   "salary",
+   "tax free"
+  ]
+ },
+ {
+  "id": "maths-m3",
+  "subject": "maths",
+  "topicId": "maths-6",
+  "title": "Discounts and profit",
+  "why": "Sales take a percentage off. Profit compares what you gained with what you paid.",
+  "sections": [
+   {
+    "h": "Discount",
+    "p": [
+     "Find the percentage, then subtract it."
+    ],
+    "list": [
+     "25% is a quarter.",
+     "10% is price ÷ 10."
+    ]
+   },
+   {
+    "h": "Percentage profit",
+    "p": [
+     "Divide the profit by the cost price."
+    ],
+    "list": [
+     "Profit = selling price − cost.",
+     "Percentage profit = profit ÷ cost × 100."
+    ]
+   }
+  ],
+  "worked": {
+   "title": "Bought for £20, sold for £25",
+   "steps": [
+    "Profit = £25 − £20 = £5",
+    "£5 ÷ £20 = 0.25",
+    "0.25 × 100 = 25%"
+   ],
+   "answer": "25%"
+  },
+  "watch": [
+   "Divide by the cost, not the selling price.",
+   "The discount is not the sale price."
+  ],
+  "checks": [
+   {
+    "id": "maths-m3-c1",
+    "type": "short",
+    "prompt": "An £80 coat has 25% off. What is the sale price, in pounds?",
+    "accept": [
+     "60",
+     "60.00"
+    ],
+    "explanation": "A quarter of £80 is £20."
+   },
+   {
+    "id": "maths-m3-c2",
+    "type": "short",
+    "prompt": "A £40 game has 10% off. What is the sale price, in pounds?",
+    "accept": [
+     "36",
+     "36.00"
+    ],
+    "explanation": "10% of £40 is £4."
+   },
+   {
+    "id": "maths-m3-c3",
+    "type": "short",
+    "prompt": "Bought for £10, sold for £12. What is the percentage profit?",
+    "accept": [
+     "20",
+     "20%"
+    ],
+    "explanation": "£2 ÷ £10 × 100 = 20%."
+   },
+   {
+    "id": "maths-m3-c4",
+    "type": "mcq",
+    "prompt": "Bought for £50, sold for £60. Which sum gives percentage profit?",
+    "options": [
+     "10 ÷ 60 × 100",
+     "10 ÷ 50 × 100",
+     "60 ÷ 50",
+     "50 ÷ 10 × 100"
+    ],
+    "correctIndex": 1,
+    "explanation": "Divide the profit by the cost."
+   }
+  ],
+  "keywords": [
+   "sale",
+   "% off",
+   "profit",
+   "discount",
+   "sells it"
+  ]
+ },
+ {
+  "id": "maths-m4",
+  "subject": "maths",
+  "topicId": "maths-6",
+  "title": "Best buys and buying in packs",
+  "why": "Compare like with like, and remember you can't buy part of a pack.",
+  "sections": [
+   {
+    "h": "Best buy",
+    "p": [
+     "Find the price of one item in each pack."
+    ],
+    "list": [
+     "Price ÷ number of items.",
+     "Cheaper per item is better value."
+    ]
+   },
+   {
+    "h": "Packs",
+    "p": [
+     "Divide, then round UP."
+    ],
+    "list": [
+     "25 people and boxes of 6 means 5 boxes."
+    ]
+   }
+  ],
+  "worked": {
+   "title": "Boxes of 8 cost £3. How much for 20 cakes?",
+   "steps": [
+    "20 ÷ 8 = 2.5",
+    "Round up to 3 boxes",
+    "3 × £3 = £9"
+   ],
+   "answer": "£9"
+  },
+  "watch": [
+   "A bigger pack is not always better value.",
+   "Rounding down leaves someone without."
+  ],
+  "checks": [
+   {
+    "id": "maths-m4-c1",
+    "type": "mcq",
+    "prompt": "Which is better value?",
+    "options": [
+     "4 for £2",
+     "6 for £2.40",
+     "Same value"
+    ],
+    "correctIndex": 1,
+    "explanation": "50p each against 40p each."
+   },
+   {
+    "id": "maths-m4-c2",
+    "type": "short",
+    "prompt": "Boxes hold 6. How many boxes are needed for 20 people?",
+    "accept": [
+     "4"
+    ],
+    "explanation": "20 ÷ 6 = 3.33, so 4."
+   },
+   {
+    "id": "maths-m4-c3",
+    "type": "short",
+    "prompt": "Boxes of 10 cost £2 each. What do 31 items cost, in pounds?",
+    "accept": [
+     "8",
+     "8.00"
+    ],
+    "explanation": "4 boxes × £2 = £8."
+   },
+   {
+    "id": "maths-m4-c4",
+    "type": "short",
+    "prompt": "5 pens cost £1.50. What does one cost, in pence?",
+    "accept": [
+     "30",
+     "30p"
+    ],
+    "explanation": "150p ÷ 5 = 30p."
+   }
+  ],
+  "keywords": [
+   "better value",
+   "boxes",
+   "pack",
+   "cans"
+  ]
+ },
+ {
+  "id": "maths-m5",
+  "subject": "maths",
+  "topicId": "maths-6",
+  "title": "Exchange rates",
+  "why": "Changing money between pounds and another currency.",
+  "sections": [
+   {
+    "h": "Which way?",
+    "p": [
+     "The rate tells you what £1 is worth."
+    ],
+    "list": [
+     "Pounds → euros: multiply by the rate.",
+     "Euros → pounds: divide by the rate."
+    ]
+   }
+  ],
+  "worked": {
+   "title": "£1 = €1.20. Change €60 into pounds",
+   "steps": [
+    "Going back to pounds, so divide",
+    "60 ÷ 1.20 = 50"
+   ],
+   "answer": "£50"
+  },
+  "watch": [
+   "Check the answer makes sense: with more than 1 euro to the pound, the euro number is bigger."
+  ],
+  "checks": [
+   {
+    "id": "maths-m5-c1",
+    "type": "short",
+    "prompt": "£1 = €1.20. How many euros for £100?",
+    "accept": [
+     "120",
+     "€120"
+    ],
+    "explanation": "100 × 1.20 = 120."
+   },
+   {
+    "id": "maths-m5-c2",
+    "type": "short",
+    "prompt": "£1 = €1.25. Change €50 into pounds.",
+    "accept": [
+     "40",
+     "£40"
+    ],
+    "explanation": "50 ÷ 1.25 = 40."
+   },
+   {
+    "id": "maths-m5-c3",
+    "type": "mcq",
+    "prompt": "£1 = $1.30. To change dollars into pounds you…",
+    "options": [
+     "multiply by 1.30",
+     "divide by 1.30",
+     "add 1.30"
+    ],
+    "correctIndex": 1,
+    "explanation": "Going back to pounds means divide."
+   },
+   {
+    "id": "maths-m5-c4",
+    "type": "short",
+    "prompt": "£1 = €1.10. How many euros for £30?",
+    "accept": [
+     "33",
+     "€33"
+    ],
+    "explanation": "30 × 1.10 = 33."
+   }
+  ],
+  "keywords": [
+   "exchange rate",
+   "euros",
+   "€"
+  ]
+ },
+ {
+  "id": "maths-m6",
+  "subject": "maths",
+  "topicId": "maths-6",
+  "title": "Simple and compound interest",
+  "why": "Simple interest is the same each year. Compound interest grows on the new total.",
+  "sections": [
+   {
+    "h": "Simple",
+    "p": [
+     "Work out one year, then multiply by the number of years."
+    ],
+    "list": [
+     "5% of £200 = £10 a year."
+    ]
+   },
+   {
+    "h": "Compound",
+    "p": [
+     "Each year uses the new total."
+    ],
+    "list": [
+     "Add 5% with × 1.05.",
+     "Two years: × 1.05 × 1.05."
+    ]
+   }
+  ],
+  "worked": {
+   "title": "£100 at 10% compound for 2 years",
+   "steps": [
+    "Year 1: £100 × 1.10 = £110",
+    "Year 2: £110 × 1.10 = £121"
+   ],
+   "answer": "£121"
+  },
+  "watch": [
+   "Read whether the question wants the interest or the total."
+  ],
+  "checks": [
+   {
+    "id": "maths-m6-c1",
+    "type": "short",
+    "prompt": "£200 at 5% simple interest. How much interest in 3 years, in pounds?",
+    "accept": [
+     "30",
+     "30.00"
+    ],
+    "explanation": "£10 a year × 3."
+   },
+   {
+    "id": "maths-m6-c2",
+    "type": "short",
+    "prompt": "£200 at 10% compound interest. Total after 2 years, in pounds?",
+    "accept": [
+     "242",
+     "242.00"
+    ],
+    "explanation": "£220, then £242."
+   },
+   {
+    "id": "maths-m6-c3",
+    "type": "short",
+    "prompt": "£500 at 2% for one year. How much interest, in pounds?",
+    "accept": [
+     "10",
+     "10.00"
+    ],
+    "explanation": "1% is £5, so 2% is £10."
+   },
+   {
+    "id": "maths-m6-c4",
+    "type": "mcq",
+    "prompt": "Which adds 4% to an amount?",
+    "options": [
+     "× 0.04",
+     "× 1.4",
+     "× 1.04",
+     "+ 4"
+    ],
+    "correctIndex": 2,
+    "explanation": "104% is 1.04."
+   }
+  ],
+  "keywords": [
+   "interest",
+   "saved",
+   "compound"
+  ]
+ },
+ {
+  "id": "maths-m7",
+  "subject": "maths",
+  "topicId": "maths-6",
+  "title": "Bills, loans and budgets",
+  "why": "Lots of small steps. Write each one down.",
+  "sections": [
+   {
+    "h": "Energy bills",
+    "p": [
+     "Units cost plus standing charge."
+    ],
+    "list": [
+     "Units × price per unit.",
+     "Days × daily standing charge.",
+     "Divide pence by 100 to get pounds."
+    ]
+   },
+   {
+    "h": "Loans and budgets",
+    "p": [
+     "Add up the payments, or take each cost away from income."
+    ],
+    "list": [
+     "Total repaid = monthly payment × months."
+    ]
+   }
+  ],
+  "worked": {
+   "title": "100 units at 30p, plus 50p a day for 30 days",
+   "steps": [
+    "100 × 30p = 3000p",
+    "30 × 50p = 1500p",
+    "4500p = £45"
+   ],
+   "answer": "£45"
+  },
+  "watch": [
+   "Don't mix pence and pounds.",
+   "Don't forget the standing charge."
+  ],
+  "checks": [
+   {
+    "id": "maths-m7-c1",
+    "type": "short",
+    "prompt": "50 units at 20p each. What is the cost, in pounds?",
+    "accept": [
+     "10",
+     "10.00"
+    ],
+    "explanation": "50 × 20p = 1000p."
+   },
+   {
+    "id": "maths-m7-c2",
+    "type": "short",
+    "prompt": "A loan is repaid at £50 a month for 12 months. Total repaid, in pounds?",
+    "accept": [
+     "600",
+     "600.00"
+    ],
+    "explanation": "12 × £50."
+   },
+   {
+    "id": "maths-m7-c3",
+    "type": "short",
+    "prompt": "Income £900. Costs £400 and £250. How much is left, in pounds?",
+    "accept": [
+     "250",
+     "250.00"
+    ],
+    "explanation": "900 − 400 − 250."
+   },
+   {
+    "id": "maths-m7-c4",
+    "type": "short",
+    "prompt": "A standing charge of 40p a day for 30 days is how many pounds?",
+    "accept": [
+     "12",
+     "12.00"
+    ],
+    "explanation": "30 × 40p = 1200p."
+   }
+  ],
+  "keywords": [
+   "standing charge",
+   "per unit",
+   "loan",
+   "repaid",
+   "each month",
+   "left"
+  ]
  }
 ];
