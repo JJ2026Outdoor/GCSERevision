@@ -15,6 +15,7 @@ import { pickLessonForToday, pickChecks, subjectsWithLessons, lessonsForTopic } 
 import { pendingExams, lessonsDue } from "./schedule.js";
 import { isCorrect, correctAnswerDisplay, userAnswerDisplay, optionLabel, classifyAngleDeg } from "./marking.js";
 import { Stopwatch, formatTime } from "./timer.js";
+import { INTERACTIVE_TYPES, renderInteractiveHtml, setupInteractive, blanks } from "./interactive.js";
 import { renderDashboardScreen, SUBJECT_COLOR } from "./dashboard.js";
 import { GLOSSARY } from "../data/glossary.js";
 import { LESSONS } from "../data/lessons.js";
@@ -1950,6 +1951,8 @@ function renderQuestion() {
     answerHtml = renderClickRegionHtml(q, savedAnswer);
   } else if (q.type === "selfmark") {
     answerHtml = renderSelfMarkHtml(q, savedAnswer);
+  } else if (INTERACTIVE_TYPES.includes(q.type)) {
+    answerHtml = renderInteractiveHtml(q, savedAnswer);
   } else {
     answerHtml = `<input type="text" class="text-answer" id="short-answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" value="${savedAnswer !== undefined ? escapeHtml(savedAnswer) : ""}" />`;
   }
@@ -1992,6 +1995,12 @@ function renderQuestion() {
   if (q.type === "drag-a-radius") setupDragRadius(q, savedAnswer);
   if (q.type === "click-a-region") setupClickRegion(q, savedAnswer);
   if (q.type === "selfmark") setupSelfMark(q, savedAnswer);
+  if (INTERACTIVE_TYPES.includes(q.type)) {
+    setupInteractive(q, savedAnswer, (value) => {
+      if (value === undefined) delete state.answers[q.id];
+      else state.answers[q.id] = value;
+    });
+  }
 
   const helpBtn = document.getElementById("help-btn");
   const hintBox = document.getElementById("hint-box");
@@ -2022,6 +2031,9 @@ function renderQuestion() {
       if (q.type === "grid-shade") {
         parts.push(`Tap cells to shade them on a ${q.rows} by ${q.cols} grid. ${q.matchMode === "count" ? `Shade ${q.targetCount} cells in total.` : "Shade cells to match the pattern described."}`);
       }
+      if (q.type === "order") parts.push(`Tap these in order: ${[...q.items].sort().join(", ")}`);
+      if (q.type === "match") parts.push(`Match ${q.pairs.map((p) => p[0]).join(", ")} with ${q.pairs.map((p) => p[1]).sort().join(", ")}`);
+      if (q.type === "table") parts.push(`Fill in the ${blanks(q).length} empty boxes in the table`);
       if (q.type === "click-a-side") {
         parts.push(`Tap the side of the shape that answers the question. The sides are: ${q.segments.map((s) => s.label || s.id).join(", ")}.`);
       }
@@ -2056,6 +2068,8 @@ function renderQuestion() {
     // numberline branch.
   } else if (q.type === "selfmark") {
     // Textarea + mark-scheme checklist are wired up by setupSelfMark() above.
+  } else if (INTERACTIVE_TYPES.includes(q.type)) {
+    // Wired up by setupInteractive() above.
   } else {
     const input = document.getElementById("short-answer");
     input.addEventListener("input", () => {

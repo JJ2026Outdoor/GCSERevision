@@ -33,6 +33,18 @@ export function optionLabel(option) {
   return typeof option === "string" ? option : option.label;
 }
 
+// "£1,100.00", "1100" and " 1100 " are the same number.
+function sameValue(given, expected) {
+  const a = normalize(String(given).replace(/[£%]/g, ""));
+  const b = normalize(String(expected).replace(/[£%]/g, ""));
+  if (a === b) return true;
+  return a !== "" && b !== "" && Number.isFinite(Number(a)) && Math.abs(Number(a) - Number(b)) < 1e-9;
+}
+
+function tableBlanks(question) {
+  return question.rows.flat().filter((c) => typeof c === "object");
+}
+
 export function isCorrect(question, userAnswer) {
   if (userAnswer === undefined || userAnswer === null || userAnswer === "") return false;
   if (question.type === "mcq") {
@@ -58,6 +70,15 @@ export function isCorrect(question, userAnswer) {
       return userAnswer.every((cell) => target.has(cell));
     }
     return false;
+  }
+  if (question.type === "order") {
+    return Array.isArray(userAnswer) && userAnswer.length === question.items.length && question.items.every((item, i) => userAnswer[i] === item);
+  }
+  if (question.type === "match") {
+    return question.pairs.every((pair, i) => userAnswer[i] === pair[1]);
+  }
+  if (question.type === "table") {
+    return Array.isArray(userAnswer) && tableBlanks(question).every((cell, i) => sameValue(userAnswer[i] ?? "", cell.a));
   }
   if (question.type === "click-a-side") {
     return question.correctSegmentIds.includes(userAnswer);
@@ -110,6 +131,9 @@ const ANGLE_CLASS_LABEL = {
 export function correctAnswerDisplay(question) {
   if (question.type === "mcq") return optionLabel(question.options[question.correctIndex]);
   if (question.type === "selfmark") return question.modelAnswer;
+  if (question.type === "order") return question.items.join(" → ");
+  if (question.type === "match") return question.pairs.map((p) => `${p[0]} = ${p[1]}`).join("; ");
+  if (question.type === "table") return tableBlanks(question).map((c) => c.a).join(", ");
   if (question.type === "numberline") return question.numberline.correctLabel || String(question.numberline.correct);
   if (question.type === "grid-shade") {
     return question.matchMode === "count"
@@ -132,6 +156,9 @@ export function correctAnswerDisplay(question) {
 export function userAnswerDisplay(question, userAnswer) {
   if (userAnswer === undefined || userAnswer === null || userAnswer === "") return "(no answer given)";
   if (question.type === "mcq") return optionLabel(question.options[Number(userAnswer)]);
+  if (question.type === "order") return userAnswer.join(" → ");
+  if (question.type === "match") return question.pairs.map((p, i) => `${p[0]} = ${userAnswer[i] || "?"}`).join("; ");
+  if (question.type === "table") return userAnswer.map((v) => String(v).trim() || "(blank)").join(", ");
   if (question.type === "selfmark") {
     const text = userAnswer && typeof userAnswer === "object" ? String(userAnswer.text || "").trim() : "";
     if (!text) return "(no answer given)";

@@ -5,6 +5,8 @@ import { MATHS_GENERATORS } from "../data/maths-generators.js";
 import { SCIENCE_GENERATORS } from "../data/science-generators.js";
 import { ENGLISH_GENERATORS } from "../data/english-generators.js";
 import { PAST_PAPER_QUESTIONS } from "../data/past-papers.js";
+import { INTERACTIVE_QUESTIONS, INTERACTIVE_GENERATORS } from "../data/interactive-questions.js";
+import { INTERACTIVE_TYPES } from "./interactive.js";
 
 export const SUBJECTS = {
   maths: {
@@ -68,10 +70,26 @@ function tagQuestions(topic) {
 // (comprehension, fiction inference, literary devices, poetry) get no
 // generators, for the same reason science-1 (pure recall) didn't.
 function generatorsForSubject(subjectKey) {
-  if (subjectKey === "maths") return MATHS_GENERATORS;
-  if (subjectKey === "science") return SCIENCE_GENERATORS;
-  if (subjectKey === "english") return ENGLISH_GENERATORS;
-  return [];
+  const own = { maths: MATHS_GENERATORS, science: SCIENCE_GENERATORS, english: ENGLISH_GENERATORS }[subjectKey] || [];
+  return [...own, ...INTERACTIVE_GENERATORS.filter((g) => g.topicId.startsWith(`${subjectKey}-`))];
+}
+
+function interactiveForTopic(topicId) {
+  return INTERACTIVE_QUESTIONS.filter((q) => q.topicId === topicId);
+}
+
+// The tap-based types are a small share of the bank, so left to chance she would
+// rarely see one. Every daily and topic session gets at least one where it can.
+function ensureInteractive(subjectKey, questions, excludeIds) {
+  if (questions.some((q) => INTERACTIVE_TYPES.includes(q.type))) return questions;
+  for (const i of shuffle(questions.map((_, index) => index))) {
+    const pool = getTopicQuestionPool(subjectKey, questions[i].topicId).filter((q) => INTERACTIVE_TYPES.includes(q.type));
+    if (!pool.length) continue;
+    const fresh = pool.filter((q) => !excludeIds.has(q.id));
+    questions[i] = shuffle(fresh.length ? fresh : pool)[0];
+    break;
+  }
+  return questions;
 }
 
 function tagGenerated(subjectKey, generatorDef) {
@@ -255,7 +273,8 @@ export function getSubjectQuestionPool(subjectKey) {
   if (!subject) return [];
   const generated = generatorsForSubject(subjectKey).map((g) => tagGenerated(subjectKey, g));
   const pastPapers = pastPapersForSubject(subjectKey).map((q) => tagPastPaper(subjectKey, q));
-  return [...subject.topics.flatMap(tagQuestions), ...generated, ...pastPapers];
+  const tapped = subject.topics.flatMap((t) => tagQuestions({ ...t, questions: interactiveForTopic(t.id) }));
+  return [...subject.topics.flatMap(tagQuestions), ...tapped, ...generated, ...pastPapers];
 }
 
 export function getTopicQuestionPool(subjectKey, topicId) {
@@ -267,7 +286,7 @@ export function getTopicQuestionPool(subjectKey, topicId) {
   const pastPapers = pastPapersForSubject(subjectKey)
     .filter((q) => q.topicId === topicId)
     .map((q) => tagPastPaper(subjectKey, q));
-  return [...tagQuestions(topic), ...generated, ...pastPapers];
+  return [...tagQuestions(topic), ...tagQuestions({ ...topic, questions: interactiveForTopic(topic.id) }), ...generated, ...pastPapers];
 }
 
 function shuffle(array) {
@@ -401,7 +420,7 @@ export function buildSession(subjectKey, { mode, topicId, paperKey } = { mode: "
     const matchingPrior = priorResults.filter((r) => r.mode === "topic" && r.topicId === topicId);
     const lastSession = matchingPrior[matchingPrior.length - 1];
     const excludeIds = new Set(lastSession ? (lastSession.answers || []).map((a) => a.questionId) : []);
-    const questions = shuffle(drawGraded(pool, level, n, excludeIds));
+    const questions = shuffle(ensureInteractive(subjectKey, drawGraded(pool, level, n, excludeIds), excludeIds));
     const topic = getTopic(subjectKey, topicId);
     return { mode, topicId, title: topic.title, questions };
   }
@@ -423,7 +442,7 @@ export function buildSession(subjectKey, { mode, topicId, paperKey } = { mode: "
   const slots = SESSION_LENGTH - questions.length;
   const start = matchingPrior.length * slots;
   for (let i = 0; i < slots; i++) addFrom(others[(start + i) % others.length], 1);
-  return { mode: "daily", topicId: null, title: "Today's 5 (Mixed)", questions: shuffle(questions) };
+  return { mode: "daily", topicId: null, title: "Today's 5 (Mixed)", questions: shuffle(ensureInteractive(subjectKey, questions, excludeIds)) };
 }
 
 function todayKey() {

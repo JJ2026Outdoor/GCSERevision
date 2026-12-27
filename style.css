@@ -1412,3 +1412,25 @@ text.click-region-map-label {
 /* A one-column grid is a bar cut into strips, not a stack of big squares */
 .grid-shade[style*="repeat(1,"] { gap: 2px; }
 .grid-shade[style*="repeat(1,"] .grid-shade-cell { aspect-ratio: 7 / 1; }
+
+/* Tap-based questions: put in order, match pairs, fill in the table */
+.tap-question, .table-fill-wrap { margin: 8px 0 20px; }
+.tap-help { color: var(--muted); font-size: 0.85rem; margin-bottom: 10px; }
+.tap-item { display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 12px; font: inherit; color: inherit; background: var(--card-bg); border: 2px solid var(--border); border-radius: 10px; cursor: pointer; }
+.tap-item.picked { border-color: var(--primary); }
+.tap-item.active { border-color: var(--primary-dark); box-shadow: 0 0 0 3px var(--primary); }
+.tap-badge { display: inline-block; min-width: 1.6em; margin-right: 8px; border-radius: 1em; text-align: center; background: var(--primary); color: #fff; font-weight: 700; }
+.tap-chosen { list-style: none; margin: 0; padding: 0; }
+.tap-pool { border-top: 2px dashed var(--border); padding-top: 10px; }
+.tap-pool:empty { display: none; }
+.tap-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.tap-columns .tap-item { min-height: 3.4em; overflow-wrap: anywhere; }
+.table-fill-wrap { overflow-x: auto; }
+.table-fill { width: 100%; border-collapse: collapse; background: var(--card-bg); font-size: 0.95rem; }
+.table-fill th, .table-fill td { border: 1px solid var(--border); padding: 8px; text-align: left; }
+.table-blank { width: 100%; min-width: 4.5em; box-sizing: border-box; padding: 8px; font: inherit; color: inherit; background: transparent; border: 2px solid var(--primary); border-radius: 6px; }
+@media (max-width: 480px) {
+  .table-fill { font-size: 0.82rem; }
+  .table-fill th, .table-fill td { padding: 6px 4px; }
+  .table-blank { min-width: 3em; padding: 8px 3px; font-size: 16px; }
+}
