@@ -16,6 +16,7 @@ import { pendingExams, lessonsDue } from "./schedule.js";
 import { isCorrect, correctAnswerDisplay, userAnswerDisplay, optionLabel, classifyAngleDeg } from "./marking.js";
 import { Stopwatch, formatTime } from "./timer.js";
 import { INTERACTIVE_TYPES, renderInteractiveHtml, setupInteractive, blanks } from "./interactive.js";
+import { buildReport, spotMistake } from "./report.js";
 import { renderDashboardScreen, SUBJECT_COLOR } from "./dashboard.js";
 import { GLOSSARY } from "../data/glossary.js";
 import { LESSONS } from "../data/lessons.js";
@@ -2366,6 +2367,8 @@ async function finishSession({ timedOut = false } = {}) {
       // stat there too. Plain booleans (never undefined) — Firestore-safe.
       usedHint: !!state.helpUsed[q.id],
       usedAudio: !!state.audioUsed[q.id],
+      // A recognised mistake, worked out now while the live question (and its numbers) is to hand.
+      mistake: correct ? null : spotMistake(q, userAnswer),
     };
   });
   const score = details.filter((d) => d.correct).length;
@@ -2405,7 +2408,7 @@ async function finishSession({ timedOut = false } = {}) {
     // in the assessor view, or if this question ever changes or is removed
     // from the data files down the line — without needing to re-look it up
     // from live content.
-    answers: details.map(({ questionId, topicId, topicTitle, prompt, correct, userAnswerDisplay: u, correctAnswerDisplay: c, explanation, source, grade, chart, image, numberline, userAnswerRaw, usedHint, usedAudio }) => ({
+    answers: details.map(({ questionId, topicId, topicTitle, prompt, correct, userAnswerDisplay: u, correctAnswerDisplay: c, explanation, source, grade, chart, image, numberline, userAnswerRaw, usedHint, usedAudio, mistake }) => ({
       questionId,
       topicId,
       topicTitle,
@@ -2422,6 +2425,7 @@ async function finishSession({ timedOut = false } = {}) {
       userAnswerRaw,
       usedHint,
       usedAudio,
+      mistake,
     })),
   };
 
@@ -2464,10 +2468,65 @@ async function finishSession({ timedOut = false } = {}) {
 
   const weakTopics = computeWeakTopics(flatAfter).filter((w) => w.streak >= WEAK_STREAK_THRESHOLD);
 
-  renderResults(record, details, { previousBest, previousLast, weakTopic: weakTopics[0] || null, leveledUp, hatTrick });
+  const report = session.mode === "exam" ? buildReport(record, [...allProfileResultsBefore, record]) : null;
+  renderResults(record, details, { report, previousBest, previousLast, weakTopic: weakTopics[0] || null, leveledUp, hatTrick });
 }
 
 // ---------- RESULTS ----------
+
+// What she sees after an exam: what went well and up to three topics to work on.
+function buildExamSummaryHtml(report) {
+  const list = (topics) => `<ul>${topics.map((t) => `<li>${escapeHtml(t.title)}</li>`).join("")}</ul>`;
+  if (!report.strengths.length && !report.reviseFirst.length) return "";
+  return `
+    <div class="card">
+      ${report.strengths.length ? `<h3 style="margin-top:0;">Going well</h3>${list(report.strengths)}` : ""}
+      ${report.reviseFirst.length ? `<h3>Work on next</h3>${list(report.reviseFirst)}<div>Your daily questions will include these.</div>` : ""}
+    </div>
+  `;
+}
+
+// The assessor's full report: one block per sat exam, newest first and the newest one open.
+function buildAssessorReportsHtml(results) {
+  const chronological = results.slice().reverse();
+  const exams = results.filter((r) => r.mode === "exam");
+  if (!exams.length) return `<div class="empty-state">No exams sat yet. A report appears here after each one.</div>`;
+  return exams
+    .map((exam, i) => {
+      const report = buildReport(exam, chronological);
+      const date = new Date(exam.timestamp).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+      const change = report.change === null ? "first paper in this subject" : `${report.change > 0 ? "+" : ""}${report.change}% on the last one`;
+      return `
+        <details class="card report"${i === 0 ? " open" : ""}>
+          <summary><strong>${escapeHtml(SUBJECTS[exam.subject].name)}, ${escapeHtml(date)}: ${exam.percentage}%</strong></summary>
+          <div class="report-meta">${escapeHtml(exam.sessionTitle)}<br/>${exam.score} of ${exam.total} questions right, ${escapeHtml(change)}<br/>
+            Time: ${formatTime(exam.durationSeconds || 0)}${exam.timeAllowedMinutes ? ` of ${exam.timeAllowedMinutes} min` : ""}${exam.timedOut ? " (ran out)" : ""}</div>
+          <h4>Revise first</h4>
+          ${report.reviseFirst.length ? `<ol>${report.reviseFirst.map((t) => `<li>${escapeHtml(t.title)}</li>`).join("")}</ol>` : "<div>Nothing stands out.</div>"}
+          <h4>Topics</h4>
+          ${report.topics
+            .map((t) => `<div class="report-topic"><span>${escapeHtml(t.title)} <span class="report-meta">${t.right}/${t.total}</span></span><span class="status status-${t.status.toLowerCase()}">${t.status}</span></div>`)
+            .join("")}
+          <h4>Questions lost (${report.lost.length})</h4>
+          ${report.lost
+            .map(
+              (a) => `
+            <div class="result-item incorrect">
+              <div class="tag">Question ${a.number} · ${escapeHtml(a.topicTitle || "")}${a.usedHint ? " · used the hint" : ""}</div>
+              <div style="font-weight:600; margin-top:4px;">${escapeHtml(a.prompt)}</div>
+              ${a.image ? `<img class="question-image" src="${escapeHtml(a.image)}" alt="Exam resource material" />` : ""}
+              <div class="answers">Her answer: <strong>${escapeHtml(a.userAnswer)}</strong><br/>Correct answer: <strong>${escapeHtml(a.correctAnswer)}</strong></div>
+              <div class="report-cause">Likely cause: ${escapeHtml(a.cause)}</div>
+              <div class="explanation">${escapeHtml(a.explanation || "")}</div>
+            </div>`
+            )
+            .join("")}
+          <div class="report-meta">Causes are best guesses from her final answer; the app can't see her working.</div>
+        </details>
+      `;
+    })
+    .join("");
+}
 
 const GRADE_DESCRIPTIONS = {
   GG: "Easiest band — basic recall",
@@ -2477,7 +2536,7 @@ const GRADE_DESCRIPTIONS = {
   CC: "Hardest band — top of Foundation tier",
 };
 
-function renderResults(record, details, { previousBest, previousLast, weakTopic, leveledUp = [], hatTrick = false }) {
+function renderResults(record, details, { previousBest, previousLast, weakTopic, leveledUp = [], hatTrick = false, report = null }) {
   destroyActiveCharts();
   let improvementHtml = "";
   if (previousLast !== null) {
@@ -2551,6 +2610,7 @@ function renderResults(record, details, { previousBest, previousLast, weakTopic,
       <div style="color:var(--muted); margin-top:4px;">${timeSummary}</div>
       ${improvementHtml}
     </div>
+    ${report ? buildExamSummaryHtml(report) : ""}
     ${levelUpHtml}
     ${recommendationHtml}
     <div class="card">
@@ -3264,6 +3324,7 @@ async function renderAssessorProfile(profileName) {
   `;
   const tabs = [
     ["overview", "Overview", owedHtml + dialsSectionHtml + weakSummaryHtml + helpSummaryHtml],
+    ["reports", "Exam reports", buildAssessorReportsHtml(results)],
     ["calendar", "Calendar", calendarSectionHtml],
     ["exams", "Exam papers", examPapersHtml],
     ["lessons", `Lessons (${lessonRecords.length})`, buildAssessorLessonsHtml(lessonRecords)],

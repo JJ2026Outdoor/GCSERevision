@@ -7,6 +7,7 @@ import { ENGLISH_GENERATORS } from "../data/english-generators.js";
 import { PAST_PAPER_QUESTIONS } from "../data/past-papers.js";
 import { INTERACTIVE_QUESTIONS, INTERACTIVE_GENERATORS } from "../data/interactive-questions.js";
 import { INTERACTIVE_TYPES } from "./interactive.js";
+import { examFocusTopics } from "./report.js";
 
 export const SUBJECTS = {
   maths: {
@@ -438,7 +439,15 @@ export function buildSession(subjectKey, { mode, topicId, paperKey } = { mode: "
   };
   // A topic with `focus` gets that many questions every time; the rest take turns.
   topics.filter((t) => t.focus).forEach((t) => addFrom(t, t.focus));
-  const others = topics.filter((t) => !t.focus);
+  // Topics she lost in her latest exam come next: 2 places, or 3 where nothing has a standing focus.
+  const weak = examFocusTopics(subjectKey, priorResults)
+    .map((id) => topics.find((t) => t.id === id && !t.focus))
+    .filter(Boolean);
+  const weakSlots = weak.length ? Math.min(questions.length ? 2 : 3, SESSION_LENGTH - questions.length) : 0;
+  const share = new Map();
+  for (let i = 0; i < weakSlots; i++) share.set(weak[i % weak.length], (share.get(weak[i % weak.length]) || 0) + 1);
+  share.forEach((n, topic) => addFrom(topic, n));
+  const others = topics.filter((t) => !t.focus && !share.has(t));
   const slots = SESSION_LENGTH - questions.length;
   const start = matchingPrior.length * slots;
   for (let i = 0; i < slots; i++) addFrom(others[(start + i) % others.length], 1);

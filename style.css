@@ -1434,3 +1434,14 @@ text.click-region-map-label {
   .table-fill th, .table-fill td { padding: 6px 4px; }
   .table-blank { min-width: 3em; padding: 8px 3px; font-size: 16px; }
 }
+
+/* ---------- exam reports ---------- */
+.report summary { cursor: pointer; }
+.report h4 { margin: 16px 0 6px; }
+.report-meta { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+.report-topic { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; }
+.report-cause { margin-top: 6px; font-weight: 600; }
+.status { border-radius: 999px; padding: 2px 10px; font-size: 0.8rem; font-weight: 700; border: 2px solid currentColor; }
+.status-secure { color: var(--good); }
+.status-fragile { color: #a86b00; }
+.status-missing { color: var(--bad); }
