@@ -353,6 +353,45 @@ function packsGenerator() {
   return money(`Cakes come in boxes of ${size} costing ${gbp(price)} each. What is the cost of buying one cake for each of ${people} people?`, packs * price, `${people} ÷ ${size} rounds up to ${packs} boxes. ${packs} × ${gbp(price)} = ${gbp(packs * price)}.`, [[(packs - 1) * price, "Rounded the number of boxes down instead of up."]]);
 }
 
+// Harder (CC) money questions: two or three steps each.
+function commissionGenerator() {
+  const rate = choice([110, 120, 125]), amount = randomInt(5, 30) * 20, fee = choice([2, 3, 5]);
+  const changed = amount * (100 - fee), euros = changed * rate; // euros is in hundredths of a cent
+  const answer = euros / 10000;
+  return { type: "short", prompt: `A bureau takes ${fee}% commission, then changes what is left at £1 = €${(rate / 100).toFixed(2)}. How many euros do you get for £${amount}?`, accept: [...new Set([String(answer), answer.toFixed(2), `€${answer.toFixed(2)}`])], mistakes: [{ answer: (amount * rate) / 100, cause: "Forgot to take off the commission." }, { answer: changed / 100, cause: "Took off the commission but didn't change it into euros." }], explanation: `${fee}% of £${amount} is ${gbp(amount * fee)}, leaving ${gbp(changed)}. × ${(rate / 100).toFixed(2)} = €${answer.toFixed(2)}.` };
+}
+function depositGenerator() {
+  const cash = randomInt(4, 16) * 10000, percent = choice([10, 20, 25]), months = choice([12, 18, 24]);
+  const deposit = (cash * percent) / 100;
+  const monthly = Math.ceil(((cash - deposit) * 1.15) / months / 100) * 100;
+  const total = deposit + months * monthly, extra = total - cash;
+  return money(`A sofa costs ${gbp(cash)} in cash. On credit you pay a ${percent}% deposit, then ${months} payments of ${gbp(monthly)}. How much more does it cost on credit?`, extra, `Deposit ${gbp(deposit)}. Payments ${months} × ${gbp(monthly)} = ${gbp(months * monthly)}. Total ${gbp(total)}, which is ${gbp(extra)} more than ${gbp(cash)}.`, [[total, "Gave the total credit price, not how much more it is."], [cash - months * monthly > 0 ? cash - months * monthly : months * monthly - cash, "Left the deposit out."]]);
+}
+function depreciationGenerator() {
+  const value = randomInt(8, 40) * 50000, rate = choice([10, 15, 20]);
+  const after = (value * (100 - rate) * (100 - rate)) / 10000;
+  return money(`A van is worth ${gbp(value)}. It loses ${rate}% of its value each year. What is it worth after 2 years?`, after, `After year 1: ${gbp((value * (100 - rate)) / 100)}. Take ${rate}% off that for year 2: ${gbp(after)}.`, [[(value * (100 - 2 * rate)) / 100, "Took the same amount off both years instead of working from the new value."], [(value * (100 - rate)) / 100, "Stopped after one year."]]);
+}
+function takeHomeGenerator() {
+  const salary = randomInt(27, 70) * 600, allowance = 12570; // pounds
+  const tax = (salary - allowance) * 20, net = salary * 100 - tax; // pence
+  const monthly = net / 12;
+  return money(`Rhian earns £${salary} a year. The first £${allowance} is tax free and the rest is taxed at 20%. What is her pay each month after tax?`, monthly, `Tax: 20% of £${salary - allowance} = ${gbp(tax)}. Pay after tax ${gbp(net)}. ÷ 12 = ${gbp(monthly)}.`, [[net, "Gave the yearly pay, not the monthly pay."], [Math.round((salary * 80) / 12), "Forgot the tax-free amount."], [Math.round(tax / 12), "Gave the monthly tax, not the pay."]]);
+}
+function offersGenerator() {
+  const price = randomInt(4, 20) * 100, off = choice([20, 25, 30]);
+  const a = price * 2, b = (price * 3 * (100 - off)) / 100, dearer = Math.max(a, b), saving = Math.abs(a - b);
+  return money(`You want 3 shirts that cost ${gbp(price)} each. Shop A has "3 for the price of 2". Shop B takes ${off}% off everything. How much do you save by using the cheaper shop?`, saving, `Shop A: 2 × ${gbp(price)} = ${gbp(a)}. Shop B: ${gbp(price * 3)} less ${off}% = ${gbp(b)}. Difference ${gbp(dearer)} − ${gbp(Math.min(a, b))} = ${gbp(saving)}.`, [[Math.min(a, b), "Gave the cheaper price, not the saving."], [price * 3 - Math.min(a, b), "Compared with full price instead of the other shop."]]);
+}
+function stallProfitGenerator() {
+  const count = choice([20, 40, 50]), each = choice([50, 80, 100, 120]), percent = choice([20, 25, 50, 60]), unsold = choice([2, 4, 5]);
+  const cost = count * each, sold = count - unsold;
+  const sellEach = Math.round((cost * (100 + percent)) / 100 / sold / 5) * 5;
+  const takings = sold * sellEach, profit = takings - cost;
+  const answer = Math.round((profit / cost) * 100);
+  return { type: "short", prompt: `A stall buys ${count} drinks for ${gbp(cost)}. It sells all but ${unsold} of them at ${gbp(sellEach)} each. What is the percentage profit? Round to the nearest whole number.`, accept: [String(answer), `${answer}%`], mistakes: [{ answer: Math.round(((count * sellEach - cost) / cost) * 100), cause: "Counted the unsold drinks as sold." }, { answer: Math.round((profit / takings) * 100), cause: "Divided the profit by the takings instead of the cost." }], explanation: `Takings: ${sold} × ${gbp(sellEach)} = ${gbp(takings)}. Profit ${gbp(profit)}. ${gbp(profit)} ÷ ${gbp(cost)} × 100 = ${answer}%.` };
+}
+
 export const MATHS_GENERATORS = [
   { id: "m1gen-percent", topicId: "maths-1", grade: "FF", hint: "Try finding 10% of the number first, then use that to build up to the percentage you need.", generate: percentOfGenerator },
   { id: "m1gen-round", topicId: "maths-1", grade: "GG", hint: "Look only at the digit just after the second decimal place to decide whether to round up.", generate: roundingGenerator },
@@ -382,5 +421,11 @@ export const MATHS_GENERATORS = [
   { id: "m6gen-energybill", topicId: "maths-6", grade: "DD", hint: "Change pence into pounds at the end.", generate: energyBillGenerator },
   { id: "m6gen-loan", topicId: "maths-6", grade: "EE", hint: "Find the total of all the payments first.", generate: loanGenerator },
   { id: "m6gen-budget", topicId: "maths-6", grade: "GG", hint: "Subtract each cost from the income.", generate: budgetGenerator },
-  { id: "m6gen-packs", topicId: "maths-6", grade: "EE", hint: "You can't buy part of a box, so round up.", generate: packsGenerator }
+  { id: "m6gen-packs", topicId: "maths-6", grade: "EE", hint: "You can't buy part of a box, so round up.", generate: packsGenerator },
+  { id: "m6gen-commission", topicId: "maths-6", grade: "CC", hint: "Take the commission off first, then change the money.", generate: commissionGenerator },
+  { id: "m6gen-deposit", topicId: "maths-6", grade: "CC", hint: "Find the total paid on credit, including the deposit.", generate: depositGenerator },
+  { id: "m6gen-depreciation", topicId: "maths-6", grade: "CC", hint: "Year 2 is worked out on the new, lower value.", generate: depreciationGenerator },
+  { id: "m6gen-takehome", topicId: "maths-6", grade: "CC", hint: "Find the tax, take it off, then divide by 12.", generate: takeHomeGenerator },
+  { id: "m6gen-offers", topicId: "maths-6", grade: "CC", hint: "Work out the price of 3 shirts in each shop.", generate: offersGenerator },
+  { id: "m6gen-stallprofit", topicId: "maths-6", grade: "CC", hint: "Only count the drinks that were sold.", generate: stallProfitGenerator }
 ];
