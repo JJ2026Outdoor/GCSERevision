@@ -33,6 +33,15 @@ export function optionLabel(option) {
   return typeof option === "string" ? option : option.label;
 }
 
+// ".1", "0.1" and "0.10" are the same number. Plain numbers only, so units, % signs and fractions
+// still have to match, and "0,1" is not read as 1.
+const PLAIN_NUMBER = /^-?((0|[1-9]\d*)(\.\d*)?|\.\d+)$/;
+function samePlainNumber(given, expected) {
+  const a = given.replace(/−/g, "-");
+  const b = expected.replace(/−/g, "-");
+  return PLAIN_NUMBER.test(a) && PLAIN_NUMBER.test(b) && Math.abs(Number(a) - Number(b)) < 1e-9;
+}
+
 // "£1,100.00", "1100" and " 1100 " are the same number.
 function sameValue(given, expected) {
   const a = normalize(String(given).replace(/[£%]/g, ""));
@@ -52,7 +61,7 @@ export function isCorrect(question, userAnswer) {
   }
   if (question.type === "short") {
     const norm = normalize(userAnswer);
-    return question.accept.some((a) => normalize(a) === norm);
+    return question.accept.some((a) => normalize(a) === norm || samePlainNumber(norm, normalize(a)));
   }
   if (question.type === "numberline") {
     if (typeof userAnswer !== "number" || Number.isNaN(userAnswer)) return false;
