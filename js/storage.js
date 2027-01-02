@@ -137,7 +137,7 @@ export async function getResults({ profile, subject, includeLessons = false } = 
   } else {
     results = readLocalResults();
   }
-  results = results.filter((r) => r.mode !== "settings");
+  results = results.filter((r) => r.mode !== "settings" && r.mode !== "profile");
   if (!includeLessons) results = results.filter((r) => r.mode !== "lesson");
   if (profile) results = results.filter((r) => r.profile === profile);
   if (subject) results = results.filter((r) => r.subject === subject);
@@ -150,8 +150,31 @@ export async function getLessonRecords({ profile } = {}) {
 }
 
 export async function getAllProfiles() {
-  const results = mode === "cloud" ? await getResults() : readLocalResults();
-  return [...new Set(results.map((r) => r.profile))];
+  return (await listProfiles()).map((p) => p.name);
+}
+
+async function readAllRecords() {
+  if (mode !== "cloud") return readLocalResults();
+  const { collection, getDocs } = firestoreFns;
+  return (await getDocs(collection(db, "results"))).docs.map((d) => d.data());
+}
+
+// Profiles are made by the assessor and saved as mode: "profile" records; the newest one for a
+// name wins. A name that only has sessions (from before this) counts as a child. Removing a
+// profile hides it but keeps its history.
+export async function listProfiles() {
+  const all = (await readAllRecords()).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  const byName = new Map();
+  all.forEach((r) => {
+    if (r.mode === "settings") return;
+    if (r.mode === "profile") byName.set(r.profile, { name: r.profile, role: r.role, pinHash: r.pinHash || null, removed: !!r.removed });
+    else if (!byName.has(r.profile)) byName.set(r.profile, { name: r.profile, role: "child", pinHash: null, removed: false });
+  });
+  return [...byName.values()].filter((p) => !p.removed).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function saveProfile({ name, role, pinHash = null, removed = false }) {
+  await saveResult({ profile: name, mode: "profile", role, pinHash, removed, timestamp: new Date().toISOString() });
 }
 
 // ---------- settings shared between devices ----------

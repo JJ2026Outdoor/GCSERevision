@@ -89,7 +89,7 @@ function solveLinearGenerator() {
     type: "short",
     prompt: `Solve ${a}x ${bStr} = ${cStr}. Find x.`,
     accept: [String(x), `x=${x}`],
-    mistakes: [{ answer: (c + b) / a, cause: "Added when she should have subtracted (or the reverse) when rearranging." }, { answer: c - b, cause: "Stopped before dividing by the number in front of x." }], explanation: `${a}x ${bStr} = ${cStr} → ${a}x = ${c - b} → x = ${c - b} ÷ ${a} = ${x}.`,
+    mistakes: [{ answer: (c + b) / a, cause: "Added instead of subtracting (or the reverse) when rearranging." }, { answer: c - b, cause: "Stopped before dividing by the number in front of x." }], explanation: `${a}x ${bStr} = ${cStr} → ${a}x = ${c - b} → x = ${c - b} ÷ ${a} = ${x}.`,
   };
 }
 
@@ -322,7 +322,7 @@ function exchangeGenerator() {
   const rate = choice([110, 115, 120, 125]), amount = randomInt(2, 20) * 20, euros = (amount * rate) / 100;
   const back = choice([true, false]);
   if (back) return money(`The exchange rate is £1 = €${(rate / 100).toFixed(2)}. Change €${euros} back into pounds.`, amount * 100, `Divide euros by the rate: ${euros} ÷ ${(rate / 100).toFixed(2)} = £${amount}.`);
-  return { type: "short", prompt: `The exchange rate is £1 = €${(rate / 100).toFixed(2)}. How many euros do you get for £${amount}?`, mistakes: [{ answer: Math.round((amount * 10000) / rate) / 100, cause: "Divided by the exchange rate when she should have multiplied." }], accept: [String(euros), euros.toFixed(2), `€${euros}`], explanation: `Multiply pounds by the rate: ${amount} × ${(rate / 100).toFixed(2)} = €${euros}.` };
+  return { type: "short", prompt: `The exchange rate is £1 = €${(rate / 100).toFixed(2)}. How many euros do you get for £${amount}?`, mistakes: [{ answer: Math.round((amount * 10000) / rate) / 100, cause: "Divided by the exchange rate instead of multiplying." }], accept: [String(euros), euros.toFixed(2), `€${euros}`], explanation: `Multiply pounds by the rate: ${amount} × ${(rate / 100).toFixed(2)} = €${euros}.` };
 }
 function simpleInterestGenerator() {
   const amount = randomInt(2, 40) * 100, rate = randomInt(2, 6), years = randomInt(2, 5), interest = amount * rate * years;

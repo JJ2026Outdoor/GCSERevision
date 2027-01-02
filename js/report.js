@@ -41,7 +41,7 @@ function orderOfOperations(prompt, given, right) {
   if (match[0].includes("(")) {
     return same(evaluate(tokens, false), given) && !same(given, right) ? "Looks like the brackets weren't done first (BIDMAS)." : null;
   }
-  return same(evaluate(tokens, false), right) && same(evaluate(tokens, true), given) ? "Looks like she worked left to right instead of following BIDMAS." : null;
+  return same(evaluate(tokens, false), right) && same(evaluate(tokens, true), given) ? "Looks like it was worked left to right instead of following BIDMAS." : null;
 }
 
 // q: the live question. Returns a sentence naming the mistake, or null if nothing matches.
@@ -69,7 +69,7 @@ export function spotMistake(q, userAnswer) {
 
 // earlier: this topic's answers from before the exam, oldest first.
 function likelyCause(answer, earlier) {
-  if (NO_ANSWER.includes(answer.userAnswer)) return "Left blank: she didn't know how to start, or didn't get to it.";
+  if (NO_ANSWER.includes(answer.userAnswer)) return "Left blank: not sure how to start, or ran out of time.";
   if (answer.mistake) return answer.mistake;
   const recent = earlier.slice(-6);
   if (recent.length >= 3) {
@@ -77,7 +77,7 @@ function likelyCause(answer, earlier) {
     if (share >= 0.7) return "Usually gets this topic right, so possibly a slip or a misread question.";
     if (share <= 0.4) return "Keeps getting this topic wrong, so the method may not be understood yet.";
   }
-  return "Cause unclear: ask her to talk you through it.";
+  return "Cause unclear: talk through how the answer was reached.";
 }
 
 function answersFor(results, subject, topicId, keep) {

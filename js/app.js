@@ -10,9 +10,9 @@ import {
   timeAllowedMinutes,
   UNCONFIRMED_TIME_ALLOWED_PAPER_KEYS
 } from "./subjects.js";
-import { initStorage, getMode, getCurrentProfile, setCurrentProfile, saveResult, getResults, getLessonRecords, getAllProfiles, getProfileSettings, setProfileSettings, saveSharedSettings, syncProfileSettings } from "./storage.js";
+import { initStorage, getMode, getCurrentProfile, setCurrentProfile, saveResult, getResults, getLessonRecords, listProfiles, saveProfile, getProfileSettings, setProfileSettings, saveSharedSettings, syncProfileSettings } from "./storage.js";
 import { pickLessonForToday, pickChecks, subjectsWithLessons, lessonsForTopic } from "./lessons.js";
-import { pendingExams, lessonsDue } from "./schedule.js";
+import { pendingExams, currentExam, lessonsDue } from "./schedule.js";
 import { isCorrect, correctAnswerDisplay, userAnswerDisplay, optionLabel, classifyAngleDeg } from "./marking.js";
 import { Stopwatch, formatTime } from "./timer.js";
 import { INTERACTIVE_TYPES, renderInteractiveHtml, setupInteractive, blanks } from "./interactive.js";
@@ -60,6 +60,7 @@ const state = {
   // start of every session (startSession()).
   helpUsed: {},
   audioUsed: {},
+  role: "child",
   stopwatch: null,
 };
 
@@ -96,13 +97,8 @@ function showProfileNameModal(existingName, existingSettings) {
     overlay.innerHTML = `
       <div class="modal-card">
         <div class="modal-header">
-          <strong>Who's revising?</strong>
+          <strong>Display settings</strong>
         </div>
-        <div class="profile-modal-field">
-          <label for="profile-name-input" style="display:block; font-size:0.85rem; color:var(--muted); margin-bottom:8px;">Enter a name</label>
-          <input type="text" class="text-answer" id="profile-name-input" autocomplete="off" placeholder="e.g. Alex" value="${existingName ? escapeHtml(existingName) : ""}" />
-        </div>
-
         <div class="profile-modal-field">
           <label class="profile-modal-checkbox">
             <input type="checkbox" id="profile-dyslexia-check" ${settings.dyslexia ? "checked" : ""} />
@@ -128,10 +124,6 @@ function showProfileNameModal(existingName, existingSettings) {
     `;
     document.body.appendChild(overlay);
 
-    const input = document.getElementById("profile-name-input");
-    input.focus();
-    input.select();
-
     let selectedTheme = settings.background || "default";
     const swatchWrap = document.getElementById("profile-theme-swatches");
     swatchWrap.querySelectorAll(".theme-swatch").forEach((btn) => {
@@ -148,21 +140,16 @@ function showProfileNameModal(existingName, existingSettings) {
     });
 
     function submit() {
-      const clean = input.value.trim();
-      const finalName = clean || existingName || "Guest";
       const finalSettings = {
         dyslexia: document.getElementById("profile-dyslexia-check").checked,
         audioHelp: document.getElementById("profile-audio-check").checked,
         background: selectedTheme,
       };
       overlay.remove();
-      resolve({ name: finalName, settings: finalSettings });
+      resolve({ name: existingName, settings: finalSettings });
     }
 
     document.getElementById("profile-name-save").addEventListener("click", submit);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") submit();
-    });
     // Deliberately no click-outside-to-close and no close (✕) button here,
     // unlike the glossary/calculator modals — a profile name is required to
     // use the app at all (mirrors the old prompt(), which couldn't be
@@ -174,39 +161,86 @@ function showProfileNameModal(existingName, existingSettings) {
   });
 }
 
-async function promptForProfile() {
-  const existing = getCurrentProfile();
-  const existingSettings = existing ? getProfileSettings(existing) : undefined;
-  const { name, settings } = await showProfileNameModal(existing, existingSettings);
-  setCurrentProfile(name);
+async function editDisplaySettings() {
+  if (!state.profile) return;
+  const name = state.profile;
+  const before = getProfileSettings(name);
+  const { settings } = await showProfileNameModal(name, before);
   setProfileSettings(name, settings);
-  // Only share a real change, so picking a name on a new device can't overwrite
-  // that profile's settings with blank defaults.
-  if (name === existing && JSON.stringify(settings) !== JSON.stringify(existingSettings)) {
+  if (JSON.stringify(settings) !== JSON.stringify(before)) {
     try {
       await saveSharedSettings(name, settings);
     } catch (err) {
       console.error("Could not share settings", err);
     }
   }
-  state.profile = name;
   state.profileSettings = settings;
   applyDisplaySettings(settings);
+}
+
+// ---------- PROFILES: who is using the app ----------
+
+const ROLE_LABEL = { child: "Child", adult: "Adult learner" };
+const isAdult = () => state.role === "adult";
+
+async function hashPin(name, pin) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${name}:${pin}`));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function useProfile(profile) {
+  setCurrentProfile(profile.name);
+  state.profile = profile.name;
+  state.role = profile.role;
+  state.profileSettings = getProfileSettings(profile.name);
+  applyDisplaySettings(state.profileSettings);
   updateProfilePill();
 }
 
-profilePill.addEventListener("click", async () => {
-  await promptForProfile();
+// An adult profile has no locks, so it needs its PIN: otherwise she could just switch to it.
+async function openProfile(profile) {
+  if (profile.role === "adult") {
+    const pin = await showAssessorPinModal(`PIN for ${profile.name}`);
+    if (pin === null) return;
+    if ((await hashPin(profile.name, pin)) !== profile.pinHash) {
+      window.alert("Incorrect PIN.");
+      return;
+    }
+  }
+  useProfile(profile);
   renderHome();
-});
+}
 
-// The header "Aa" button now opens the same settings modal for whichever
-// profile is currently active — a quick way to adjust display/audio
-// settings without re-entering the name from scratch.
+async function renderProfilePicker() {
+  destroyActiveCharts();
+  main.innerHTML = `<div class="empty-state">Loading…</div>`;
+  const profiles = await listProfiles();
+  main.innerHTML = `
+    <div class="card">
+      <h2 style="margin-top:0;">Who's revising?</h2>
+      ${profiles
+        .map(
+          (p, i) => `<button type="button" class="btn secondary block" data-pick="${i}" style="margin-top:8px;">${escapeHtml(p.name)}${p.role === "adult" ? " 🔒" : ""}</button>`
+        )
+        .join("")}
+      ${profiles.length ? "" : "<div>No profiles yet. Open the assessor view to add one.</div>"}
+    </div>
+    ${state.profile ? `<button type="button" class="btn secondary" id="picker-back">Back</button>` : ""}
+    <div class="assessor-link" id="assessor-link">🔍 Assessor / parent view</div>
+  `;
+  main.querySelectorAll("[data-pick]").forEach((btn) => btn.addEventListener("click", () => openProfile(profiles[btn.dataset.pick])));
+  const back = document.getElementById("picker-back");
+  if (back) back.addEventListener("click", () => renderHome());
+  document.getElementById("assessor-link").addEventListener("click", openAssessorView);
+}
+
+profilePill.addEventListener("click", () => renderProfilePicker());
+
+// The header "Aa" button changes display settings for the active profile.
 const dyslexiaToggleBtn = document.getElementById("dyslexia-toggle");
 if (dyslexiaToggleBtn) {
   dyslexiaToggleBtn.addEventListener("click", async () => {
-    await promptForProfile();
+    await editDisplaySettings();
     renderHome();
   });
 }
@@ -218,16 +252,17 @@ async function boot() {
   if (mode === "local") {
     console.info("Using on-device storage. Add a firebase-config.js to sync between devices — see README.md.");
   }
-  const existing = getCurrentProfile();
-  if (existing) {
-    state.profile = existing;
-    state.profileSettings = getProfileSettings(existing);
-    applyDisplaySettings(state.profileSettings);
-  } else {
-    await promptForProfile();
-  }
   updateProfilePill();
-  renderHome();
+  const existing = getCurrentProfile();
+  const profile = existing ? (await listProfiles()).find((p) => p.name === existing) : null;
+  // A child goes straight in; an adult has to enter their PIN again.
+  if (profile && profile.role !== "adult") {
+    useProfile(profile);
+    renderHome();
+    return;
+  }
+  await renderProfilePicker();
+  if (profile) openProfile(profile);
 }
 
 // ---------- shared helpers ----------
@@ -1276,6 +1311,7 @@ function computeStreak(results) {
 // ---------- HOME ----------
 
 async function renderHome() {
+  if (!state.profile) return renderProfilePicker();
   destroyActiveCharts();
   main.innerHTML = `<div class="empty-state">Loading your progress…</div>`;
   try {
@@ -1289,7 +1325,7 @@ async function renderHome() {
   }
   const results = await getResults({ profile: state.profile });
   const owedExams = pendingExams(results);
-  if (owedExams.length) {
+  if (owedExams.length && !isAdult()) {
     renderExamLock(owedExams);
     return;
   }
@@ -1320,6 +1356,16 @@ async function renderHome() {
     ? `<div class="assessor-dials home-dials">${buildAssessorSubjectDialsHtml(homeDialAvgs, false)}</div>`
     : "";
 
+  // Adults get the same Saturday paper offered, with no lock, and their own reports.
+  const due = isAdult() ? currentExam(results) : null;
+  const adultHtml = !isAdult()
+    ? ""
+    : `
+    <div class="card">
+      ${due ? `<button class="btn block" id="exam-start-btn">📝 Sit this week's ${escapeHtml(SUBJECTS[due.subjectKey].name)} exam</button>` : ""}
+      ${results.some((r) => r.mode === "exam") ? `<button class="btn secondary block" id="my-reports-btn" style="margin-top:8px;">📋 My exam reports</button>` : "<div>Your report appears here after your first exam.</div>"}
+    </div>`;
+
   const subjectCards = Object.values(SUBJECTS)
     .map((subject) => {
       const subjectResults = results.filter((r) => r.subject === subject.key);
@@ -1348,6 +1394,7 @@ async function renderHome() {
       <div class="subject-grid">${subjectCards}</div>
     </div>
     ${lessonBannerHtml}
+    ${adultHtml}
     ${buildCalendarHtml(results)}
     <button class="btn secondary" id="dashboard-btn">📈 View progress dashboard</button>
     <div class="assessor-link" id="assessor-link">🔍 Assessor / parent view</div>
@@ -1358,6 +1405,17 @@ async function renderHome() {
   });
   document.getElementById("assessor-link").addEventListener("click", openAssessorView);
   document.getElementById("dashboard-btn").addEventListener("click", () => renderDashboard());
+  if (due) document.getElementById("exam-start-btn").addEventListener("click", () => startExam(due.subjectKey));
+  const reportsBtn = document.getElementById("my-reports-btn");
+  if (reportsBtn) reportsBtn.addEventListener("click", () => renderMyReports(results));
+}
+
+function renderMyReports(results) {
+  main.innerHTML = `
+    <span class="back-link" id="back-home">&larr; Back</span>
+    ${buildAssessorReportsHtml(results.slice().reverse())}
+  `;
+  document.getElementById("back-home").addEventListener("click", renderHome);
 }
 
 // ---------- EXAM LOCK ----------
@@ -1386,6 +1444,7 @@ function renderExamLock(owed) {
 
 // True (and shows the lock screen) if this profile owes an exam.
 async function showExamLockIfOwed() {
+  if (isAdult()) return false;
   const owed = pendingExams(await getResults({ profile: state.profile }));
   if (!owed.length) return false;
   renderExamLock(owed);
@@ -1529,7 +1588,7 @@ function lessonCount(profile, results, lessonRecords) {
 
 async function getPendingLesson() {
   const profile = state.profile;
-  if (!profile) return null;
+  if (!profile || isAdult()) return null;
   const [results, lessonRecords] = await Promise.all([getResults({ profile }), getLessonRecords({ profile })]);
   const due = lessonCount(profile, results, lessonRecords);
   if (!due.today) return null;
@@ -1772,7 +1831,15 @@ async function startSession(subjectKey, { mode, topicId }) {
 // is independent of daily/topic practice.
 async function startExam(subjectKey) {
   const priorResults = await getResults({ profile: state.profile, subject: subjectKey });
-  const paper = pickExamPaper(subjectKey, priorResults);
+  let paper = pickExamPaper(subjectKey, priorResults);
+  // An adult sits the same paper as the child's latest one in this subject, if they haven't already.
+  if (isAdult()) {
+    const children = (await listProfiles()).filter((p) => p.role === "child").map((p) => p.name);
+    const theirs = (await getResults({ subject: subjectKey })).filter((r) => r.mode === "exam" && children.includes(r.profile)).pop();
+    if (theirs && !priorResults.some((r) => r.paperKey === theirs.paperKey)) {
+      paper = getAvailablePapers(subjectKey).find((p) => p.key === theirs.paperKey) || paper;
+    }
+  }
   if (!paper) {
     renderHome();
     return;
@@ -1790,11 +1857,7 @@ async function startExam(subjectKey) {
 // — exactly like tapping the profile pill — so the resulting session, and
 // the screen the app lands on afterwards, both belong to the right child.
 async function startExamFromAssessor(profileName, subjectKey, paperKey) {
-  setCurrentProfile(profileName);
-  state.profile = profileName;
-  state.profileSettings = getProfileSettings(profileName);
-  applyDisplaySettings(state.profileSettings);
-  updateProfilePill();
+  useProfile((await listProfiles()).find((p) => p.name === profileName));
   const priorResults = await getResults({ profile: profileName, subject: subjectKey });
   const session = buildSession(subjectKey, { mode: "exam", paperKey }, priorResults);
   beginSession(subjectKey, session);
@@ -2469,7 +2532,7 @@ async function finishSession({ timedOut = false } = {}) {
   const weakTopics = computeWeakTopics(flatAfter).filter((w) => w.streak >= WEAK_STREAK_THRESHOLD);
 
   const report = session.mode === "exam" ? buildReport(record, [...allProfileResultsBefore, record]) : null;
-  renderResults(record, details, { report, previousBest, previousLast, weakTopic: weakTopics[0] || null, leveledUp, hatTrick });
+  renderResults(record, details, { report, examHistory: [...allProfileResultsBefore, record], previousBest, previousLast, weakTopic: weakTopics[0] || null, leveledUp, hatTrick });
 }
 
 // ---------- RESULTS ----------
@@ -2515,13 +2578,13 @@ function buildAssessorReportsHtml(results) {
               <div class="tag">Question ${a.number} · ${escapeHtml(a.topicTitle || "")}${a.usedHint ? " · used the hint" : ""}</div>
               <div style="font-weight:600; margin-top:4px;">${escapeHtml(a.prompt)}</div>
               ${a.image ? `<img class="question-image" src="${escapeHtml(a.image)}" alt="Exam resource material" />` : ""}
-              <div class="answers">Her answer: <strong>${escapeHtml(a.userAnswer)}</strong><br/>Correct answer: <strong>${escapeHtml(a.correctAnswer)}</strong></div>
+              <div class="answers">Answer given: <strong>${escapeHtml(a.userAnswer)}</strong><br/>Correct answer: <strong>${escapeHtml(a.correctAnswer)}</strong></div>
               <div class="report-cause">Likely cause: ${escapeHtml(a.cause)}</div>
               <div class="explanation">${escapeHtml(a.explanation || "")}</div>
             </div>`
             )
             .join("")}
-          <div class="report-meta">Causes are best guesses from her final answer; the app can't see her working.</div>
+          <div class="report-meta">Causes are best guesses from her final answer; the app can't see the working.</div>
         </details>
       `;
     })
@@ -2536,7 +2599,7 @@ const GRADE_DESCRIPTIONS = {
   CC: "Hardest band — top of Foundation tier",
 };
 
-function renderResults(record, details, { previousBest, previousLast, weakTopic, leveledUp = [], hatTrick = false, report = null }) {
+function renderResults(record, details, { previousBest, previousLast, weakTopic, leveledUp = [], hatTrick = false, report = null, examHistory = [] }) {
   destroyActiveCharts();
   let improvementHtml = "";
   if (previousLast !== null) {
@@ -2567,6 +2630,10 @@ function renderResults(record, details, { previousBest, previousLast, weakTopic,
       </div>
     `
       : "";
+
+  // An adult sees the full report for this paper; a child sees the short summary.
+  let reportHtml = "";
+  if (report) reportHtml = isAdult() ? buildAssessorReportsHtml([...examHistory].reverse()) : buildExamSummaryHtml(report);
 
   const items = details
     .map(
@@ -2610,7 +2677,7 @@ function renderResults(record, details, { previousBest, previousLast, weakTopic,
       <div style="color:var(--muted); margin-top:4px;">${timeSummary}</div>
       ${improvementHtml}
     </div>
-    ${report ? buildExamSummaryHtml(report) : ""}
+    ${reportHtml}
     ${levelUpHtml}
     ${recommendationHtml}
     <div class="card">
@@ -2681,7 +2748,7 @@ function showHatTrickModal() {
 // suppressed by the browser (notably Safari on iOS) with no way for the
 // page to detect it, which would make this view permanently inaccessible
 // with no visible error. A same-page modal has no such failure mode.
-function showAssessorPinModal() {
+function showAssessorPinModal(title = "Assessor PIN") {
   return new Promise((resolve) => {
     const existing = document.getElementById("assessor-pin-overlay");
     if (existing) existing.remove();
@@ -2692,7 +2759,7 @@ function showAssessorPinModal() {
     overlay.innerHTML = `
       <div class="modal-card">
         <div class="modal-header">
-          <strong>Assessor PIN</strong>
+          <strong>${escapeHtml(title)}</strong>
           <button class="modal-close" id="assessor-pin-close" aria-label="Close">✕</button>
         </div>
         <input type="password" inputmode="numeric" class="text-answer" id="assessor-pin-input" autocomplete="off" placeholder="Enter PIN" />
@@ -2739,18 +2806,8 @@ async function openAssessorView() {
 async function renderAssessorProfiles() {
   destroyActiveCharts();
   main.innerHTML = `<div class="empty-state">Loading profiles…</div>`;
-  const profiles = await getAllProfiles();
-
-  if (!profiles.length) {
-    main.innerHTML = `
-      <span class="back-link" id="back-home">&larr; Back</span>
-      <div class="empty-state">No sessions recorded yet for any profile.</div>
-      <button class="btn secondary block" id="assessor-lib-btn" type="button">📘 Browse the lesson library</button>
-    `;
-    document.getElementById("back-home").addEventListener("click", renderHome);
-    document.getElementById("assessor-lib-btn").addEventListener("click", () => renderLessonLibrary(renderAssessorProfiles));
-    return;
-  }
+  const list = await listProfiles();
+  const profiles = list.map((p) => p.name);
 
   const rows = await Promise.all(
     profiles.map(async (name) => {
@@ -2760,7 +2817,7 @@ async function renderAssessorProfiles() {
         <div class="test-row" data-profile="${escapeHtml(name)}">
           <div>
             <div><strong>${escapeHtml(name)}</strong></div>
-            <div class="meta">${results.length} session${results.length === 1 ? "" : "s"}${avg !== null ? ` · avg ${avg}%` : ""}</div>
+            <div class="meta">${ROLE_LABEL[list.find((x) => x.name === name).role]} · ${results.length} session${results.length === 1 ? "" : "s"}${avg !== null ? ` · avg ${avg}%` : ""}</div>
           </div>
         </div>
       `;
@@ -2772,12 +2829,43 @@ async function renderAssessorProfiles() {
     <div class="card">
       <h2 style="margin-top:0;">Assessor view</h2>
       <div style="color:var(--muted); font-size:0.88rem; margin-top:-8px;">Pick a profile to see its full session-by-session history.</div>
-      <div class="test-list" style="margin-top:14px;">${rows.join("")}</div>
+      <div class="test-list" style="margin-top:14px;">${rows.join("") || "<div>No profiles yet. Add one below.</div>"}</div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Add a profile</h3>
+      <input type="text" class="text-answer" id="new-name" autocomplete="off" placeholder="Name" />
+      <select class="text-answer" id="new-role" style="margin-top:8px;">
+        <option value="child">Child (exams and lessons are compulsory)</option>
+        <option value="adult">Adult learner (no locks, sees own report)</option>
+      </select>
+      <input type="password" inputmode="numeric" class="text-answer" id="new-pin" autocomplete="off" placeholder="PIN for an adult (4 digits or more)" style="margin-top:8px;" />
+      <button class="btn block" id="new-save" type="button" style="margin-top:10px;">Save profile</button>
+      <div style="color:var(--muted); font-size:0.85rem; margin-top:8px;">Using an existing name changes its type or PIN and keeps its history.</div>
+      <div id="new-status" role="status" style="margin-top:6px;"></div>
     </div>
     <button class="btn secondary block" id="assessor-lib-btn" type="button">📘 Browse the lesson library</button>
   `;
   document.getElementById("back-home").addEventListener("click", renderHome);
   document.getElementById("assessor-lib-btn").addEventListener("click", () => renderLessonLibrary(renderAssessorProfiles));
+  document.getElementById("new-save").addEventListener("click", async () => {
+    const status = document.getElementById("new-status");
+    const typed = document.getElementById("new-name").value.trim();
+    const role = document.getElementById("new-role").value;
+    const pin = document.getElementById("new-pin").value.trim();
+    // Reuse the existing spelling so "sam" and "Sam" stay one profile.
+    const name = profiles.find((n) => n.toLowerCase() === typed.toLowerCase()) || typed;
+    if (!name) return (status.textContent = "Enter a name.");
+    if (role === "adult" && pin.length < 4) return (status.textContent = "An adult needs a PIN of at least 4 digits.");
+    status.textContent = "Saving…";
+    try {
+      await saveProfile({ name, role, pinHash: role === "adult" ? await hashPin(name, pin) : null });
+      if (name === state.profile) state.role = role;
+      renderAssessorProfiles();
+    } catch (err) {
+      console.error("Could not save profile", err);
+      status.textContent = "Couldn't save. Check the connection and try again.";
+    }
+  });
   main.querySelectorAll("[data-profile]").forEach((row) => {
     row.addEventListener("click", () => renderAssessorProfile(row.dataset.profile));
   });
@@ -3294,6 +3382,7 @@ async function renderAssessorProfile(profileName) {
     })
     .join("");
 
+  const role = (await listProfiles()).find((p) => p.name === profileName).role;
   const current = (await syncProfileSettings(profileName)) || getProfileSettings(profileName);
   const settingsHtml = `
     <div class="card">
@@ -3309,13 +3398,17 @@ async function renderAssessorProfile(profileName) {
       <button class="btn block" id="set-save" type="button" style="margin-top:12px;">Save settings</button>
       <div id="set-status" role="status" style="margin-top:8px;"></div>
     </div>
+    <div class="card">
+      <button class="btn secondary block" id="remove-profile" type="button">Remove this profile</button>
+      <div style="color:var(--muted); font-size:0.85rem; margin-top:6px;">Hides it from the app. Its history is kept and comes back if you add the same name again.</div>
+    </div>
   `;
   const owedExams = pendingExams(results);
   const owedLessons = lessonCount(profileName, results, lessonRecords).owed;
   const examList = owedExams
     .map((e) => `${SUBJECTS[e.subjectKey].name} (${e.slotStart.toLocaleDateString("en-GB", { day: "numeric", month: "short" })})`)
     .join(", ");
-  const owedHtml = `
+  const owedHtml = role === "adult" ? `<div class="card">Adult learner: nothing is locked or compulsory.</div>` : `
     <div class="card">
       <h3 style="margin-top:0;">Owed right now</h3>
       <div><strong>Exams: ${owedExams.length}</strong>${examList ? ` — ${escapeHtml(examList)}` : ""}</div>
@@ -3356,6 +3449,17 @@ async function renderAssessorProfile(profileName) {
         panel.hidden = panel.dataset.tabPanel !== btn.dataset.tab;
       });
     });
+  });
+
+  document.getElementById("remove-profile").addEventListener("click", async () => {
+    if (!(await showConfirmModal("Remove profile", `Remove ${profileName}?`, "Remove"))) return;
+    await saveProfile({ name: profileName, role, removed: true });
+    if (state.profile === profileName) {
+      state.profile = null;
+      setCurrentProfile("");
+      updateProfilePill();
+    }
+    renderAssessorProfiles();
   });
 
   document.getElementById("set-save").addEventListener("click", async () => {
