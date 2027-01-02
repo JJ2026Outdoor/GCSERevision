@@ -2266,6 +2266,19 @@ function renderExamPaper() {
   const showCalcBtn = state.subjectKey === "maths" && !paperIsNonCalculator;
   const calcLine = state.subjectKey === "maths" ? (paperIsNonCalculator ? "No calculator allowed" : "Calculator allowed") : "";
 
+  // Formula list, as printed at the front of the WJEC paper. New spec (SAM): Units 1 and 3 only,
+  // trapezium and prism. Summer 2025 (old spec) papers: trapezium, on both units.
+  const paperName = (firstSource && firstSource.paper) || "";
+  let formulas = [];
+  if (state.subjectKey === "maths" && firstSource) {
+    const trapezium = "Area of a trapezium = ½ × (a + b) × h, where a and b are the parallel sides and h is the height between them";
+    if (firstSource.code === "S25") formulas = [trapezium];
+    else if (/Unit [13]\b/.test(paperName)) formulas = [trapezium, "Volume of a prism = area of cross-section × length"];
+  }
+  const formulaHtml = formulas.length
+    ? `<div class="card"><strong>Formula list</strong><ul>${formulas.map((f) => `<li>${f}</li>`).join("")}</ul></div>`
+    : "";
+
   const coverHtml = `
     <div class="card exam-cover" style="border:2px solid ${SUBJECT_COLOR[state.subjectKey]};">
       <div class="exam-cover-board">WJEC GCSE ${escapeHtml(subject.fullName)}</div>
@@ -2344,6 +2357,7 @@ function renderExamPaper() {
       ${showCalcBtn ? `<button class="btn secondary small" id="calc-btn" type="button">🧮 Calculator</button>` : ""}
     </div>
     ${coverHtml}
+    ${formulaHtml}
     ${questionsHtml}
     <div class="card exam-finish-section">
       <button class="btn block" id="finish-exam-btn" type="button">🏁 Finish exam</button>
