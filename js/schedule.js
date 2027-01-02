@@ -59,11 +59,12 @@ export function lessonsDue({ lessonRecords, hadWeakTopic, now = new Date(), extr
 }
 
 // Adult learners are never locked: this is just the latest Saturday's exam, until it has been sat.
-export function currentExam(results, now = new Date()) {
+export function currentExam(results, subjects = EXAM_SUBJECTS, now = new Date()) {
   const today = startOfDay(now);
   let latest = null;
   for (let i = 0, slot = EXAM_START; slot <= today; i += 1, slot = addDays(EXAM_START, i * 7)) {
-    latest = { subjectKey: EXAM_SUBJECTS[i % EXAM_SUBJECTS.length], slotStart: slot };
+    const subjectKey = EXAM_SUBJECTS[i % EXAM_SUBJECTS.length];
+    if (subjects.includes(subjectKey)) latest = { subjectKey, slotStart: slot };
   }
   if (!latest) return null;
   const sat = results.some((r) => r.mode === "exam" && r.subject === latest.subjectKey && new Date(r.timestamp) >= latest.slotStart);

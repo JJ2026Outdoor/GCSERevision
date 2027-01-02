@@ -61,6 +61,7 @@ const state = {
   helpUsed: {},
   audioUsed: {},
   role: "child",
+  subjects: null, // an adult's chosen qualifications; null means all of them
   stopwatch: null,
 };
 
@@ -182,6 +183,7 @@ async function editDisplaySettings() {
 
 const ROLE_LABEL = { child: "Child", adult: "Adult learner" };
 const isAdult = () => state.role === "adult";
+const mySubjects = () => Object.values(SUBJECTS).filter((s) => !isAdult() || !state.subjects || state.subjects.includes(s.key));
 
 async function hashPin(name, pin) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${name}:${pin}`));
@@ -192,6 +194,7 @@ function useProfile(profile) {
   setCurrentProfile(profile.name);
   state.profile = profile.name;
   state.role = profile.role;
+  state.subjects = profile.subjects;
   state.profileSettings = getProfileSettings(profile.name);
   applyDisplaySettings(state.profileSettings);
   updateProfilePill();
@@ -1357,7 +1360,7 @@ async function renderHome() {
     : "";
 
   // Adults get the same Saturday paper offered, with no lock, and their own reports.
-  const due = isAdult() ? currentExam(results) : null;
+  const due = isAdult() ? currentExam(results, mySubjects().map((s) => s.key)) : null;
   const adultHtml = !isAdult()
     ? ""
     : `
@@ -1366,7 +1369,7 @@ async function renderHome() {
       ${results.some((r) => r.mode === "exam") ? `<button class="btn secondary block" id="my-reports-btn" style="margin-top:8px;">📋 My exam reports</button>` : "<div>Your report appears here after your first exam.</div>"}
     </div>`;
 
-  const subjectCards = Object.values(SUBJECTS)
+  const subjectCards = mySubjects()
     .map((subject) => {
       const subjectResults = results.filter((r) => r.subject === subject.key);
       let subtitle = "No sessions yet";
@@ -2525,7 +2528,9 @@ async function finishSession({ timedOut = false } = {}) {
   );
   const subjectsDoneTodayAfter = new Set([...subjectsDoneTodayBefore, record.subject]);
   const hatTrick =
-    subjectsDoneTodayAfter.size === Object.keys(SUBJECTS).length && subjectsDoneTodayBefore.size < Object.keys(SUBJECTS).length;
+    mySubjects().length > 1 &&
+    mySubjects().every((s) => subjectsDoneTodayAfter.has(s.key)) &&
+    !mySubjects().every((s) => subjectsDoneTodayBefore.has(s.key));
 
   await saveResult(record);
 
@@ -2817,7 +2822,7 @@ async function renderAssessorProfiles() {
         <div class="test-row" data-profile="${escapeHtml(name)}">
           <div>
             <div><strong>${escapeHtml(name)}</strong></div>
-            <div class="meta">${ROLE_LABEL[list.find((x) => x.name === name).role]} · ${results.length} session${results.length === 1 ? "" : "s"}${avg !== null ? ` · avg ${avg}%` : ""}</div>
+            <div class="meta">${ROLE_LABEL[list.find((x) => x.name === name).role]}${(list.find((x) => x.name === name).subjects || []).map((k) => ` · ${SUBJECTS[k].name}`).join("")} · ${results.length} session${results.length === 1 ? "" : "s"}${avg !== null ? ` · avg ${avg}%` : ""}</div>
           </div>
         </div>
       `;
@@ -2838,6 +2843,12 @@ async function renderAssessorProfiles() {
         <option value="child">Child (exams and lessons are compulsory)</option>
         <option value="adult">Adult learner (no locks, sees own report)</option>
       </select>
+      <fieldset id="new-subjects" style="margin-top:8px;" hidden>
+        <legend>Qualifications (adult)</legend>
+        ${Object.values(SUBJECTS)
+          .map((s) => `<label class="profile-modal-checkbox"><input type="checkbox" value="${s.key}" checked /> ${escapeHtml(s.fullName)}</label>`)
+          .join("")}
+      </fieldset>
       <input type="password" inputmode="numeric" class="text-answer" id="new-pin" autocomplete="off" placeholder="PIN for an adult (4 digits or more)" style="margin-top:8px;" />
       <button class="btn block" id="new-save" type="button" style="margin-top:10px;">Save profile</button>
       <div style="color:var(--muted); font-size:0.85rem; margin-top:8px;">Using an existing name changes its type or PIN and keeps its history.</div>
@@ -2847,6 +2858,9 @@ async function renderAssessorProfiles() {
   `;
   document.getElementById("back-home").addEventListener("click", renderHome);
   document.getElementById("assessor-lib-btn").addEventListener("click", () => renderLessonLibrary(renderAssessorProfiles));
+  document.getElementById("new-role").addEventListener("change", (e) => {
+    document.getElementById("new-subjects").hidden = e.target.value !== "adult";
+  });
   document.getElementById("new-save").addEventListener("click", async () => {
     const status = document.getElementById("new-status");
     const typed = document.getElementById("new-name").value.trim();
@@ -2856,10 +2870,12 @@ async function renderAssessorProfiles() {
     const name = profiles.find((n) => n.toLowerCase() === typed.toLowerCase()) || typed;
     if (!name) return (status.textContent = "Enter a name.");
     if (role === "adult" && pin.length < 4) return (status.textContent = "An adult needs a PIN of at least 4 digits.");
+    const subjects = role === "adult" ? [...main.querySelectorAll("#new-subjects input:checked")].map((c) => c.value) : null;
+    if (subjects && !subjects.length) return (status.textContent = "Pick at least one qualification.");
     status.textContent = "Saving…";
     try {
-      await saveProfile({ name, role, pinHash: role === "adult" ? await hashPin(name, pin) : null });
-      if (name === state.profile) state.role = role;
+      await saveProfile({ name, role, subjects, pinHash: role === "adult" ? await hashPin(name, pin) : null });
+      if (name === state.profile) Object.assign(state, { role, subjects });
       renderAssessorProfiles();
     } catch (err) {
       console.error("Could not save profile", err);

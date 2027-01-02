@@ -167,14 +167,14 @@ export async function listProfiles() {
   const byName = new Map();
   all.forEach((r) => {
     if (r.mode === "settings") return;
-    if (r.mode === "profile") byName.set(r.profile, { name: r.profile, role: r.role, pinHash: r.pinHash || null, removed: !!r.removed });
+    if (r.mode === "profile") byName.set(r.profile, { name: r.profile, role: r.role, pinHash: r.pinHash || null, subjects: r.subjects || null, removed: !!r.removed });
     else if (!byName.has(r.profile)) byName.set(r.profile, { name: r.profile, role: "child", pinHash: null, removed: false });
   });
   return [...byName.values()].filter((p) => !p.removed).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function saveProfile({ name, role, pinHash = null, removed = false }) {
-  await saveResult({ profile: name, mode: "profile", role, pinHash, removed, timestamp: new Date().toISOString() });
+export async function saveProfile({ name, role, pinHash = null, subjects = null, removed = false }) {
+  await saveResult({ profile: name, mode: "profile", role, pinHash, subjects, removed, timestamp: new Date().toISOString() });
 }
 
 // ---------- settings shared between devices ----------
